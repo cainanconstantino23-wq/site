@@ -295,3 +295,12 @@ function rotuloVideo(t, tarefas) {
   if (mesmos.length < 2) return t.tipo;
   return t.tipo + ' ' + (mesmos.findIndex(function (x) { return x.id === t.id; }) + 1);
 }
+
+/** Tarefas que aparecem na tela quando o contrato mostra `mes`: as do mês; no mês atual,
+ *  também as de meses passados ainda não aprovadas (atrasadas, para não sumirem). */
+function tarefasDoMes(tarefas, mes, mesAtual) {
+  return (tarefas || []).filter(function (t) {
+    var m = mesDoVideo(t, mesAtual);
+    return m === mes || (mes === mesAtual && m < mesAtual && t.status !== 'aprovado');
+  });
+}

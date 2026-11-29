@@ -263,3 +263,12 @@ test('contrato: mes_contrato escolhido manda (vídeo planejado para o mês segui
   assert.deepEqual(nov, [[0, 1], [0, 0]]);
   assert.equal(ctx.mesDoVideo({ status: 'a_fazer', eventos: [] }, '2026-11'), '2026-11');
 });
+
+test('tarefasDoMes: só as do mês; no atual, também as atrasadas de meses passados', () => {
+  const t = (id, mes, status) => ({ id, mes_contrato: mes, status, eventos: [] });
+  const todas = [t(1, '2026-10', 'aprovado'), t(2, '2026-10', 'em_edicao'), t(3, '2026-11', 'a_fazer'), t(4, '2026-12', 'a_fazer')];
+  const ids = (mes) => Array.from(ctx.tarefasDoMes(todas, mes, '2026-11'), x => x.id);
+  assert.deepEqual(ids('2026-11'), [2, 3]);
+  assert.deepEqual(ids('2026-12'), [4]);
+  assert.deepEqual(ids('2026-10'), [1, 2]);
+});

@@ -487,6 +487,9 @@ async function carregarTarefas() {
     comentarios: (t.comentarios || []).sort((a, b) => (a.tempo_seg ?? 1e9) - (b.tempo_seg ?? 1e9) || (a.criado_em < b.criado_em ? -1 : 1)),
   }));
 }
+const mesTela = () => mesContrato || hojeStr().slice(0, 7);
+// tarefas do mês que a barra do contrato mostra (no mês atual, também as atrasadas)
+const visiveis = () => tarefasDoMes(TAREFAS, mesTela(), hojeStr().slice(0, 7));
 const tarefaSel = () => TAREFAS.find(t => t.id === sel) || null;
 const etapaT = t => etapaDe(t.status, t.versoes.length);
 
@@ -520,9 +523,10 @@ const semVideoTxt = t => players[t.id]?.erro
 
 // ------------------------------------------------------------ topo, etapas e fila
 function renderTopo() {
-  const para = TAREFAS.filter(t => t.status === 'para_revisar').length;
-  document.getElementById('resumo').textContent = TAREFAS.length
-    ? `${TAREFAS.length} ${TAREFAS.length === 1 ? 'tarefa' : 'tarefas'} · ${para} para revisar`
+  const VIS = visiveis();
+  const para = VIS.filter(t => t.status === 'para_revisar').length;
+  document.getElementById('resumo').textContent = VIS.length
+    ? `${VIS.length} ${VIS.length === 1 ? 'tarefa' : 'tarefas'} · ${para} para revisar`
     : 'Tarefas do editor e revisão dos vídeos.';
   document.getElementById('acoes-topo').innerHTML = EU.papel === 'dono'
     ? `<a class="btn" href="painel.html">${ico('voltar')} Prospecção</a><button class="btn prim" type="button" data-act="nova">${ico('mais')} Nova tarefa</button>`
@@ -597,8 +601,9 @@ function escolhaHtml(mes, atual) {
 }
 
 function renderEtapas() {
+  const VIS = visiveis();
   document.getElementById('etapas').innerHTML = ETAPAS.map((e, i) => {
-    const n = TAREFAS.filter(t => etapaT(t) === e.id).length;
+    const n = VIS.filter(t => etapaT(t) === e.id).length;
     const on = abertas.size === 1 && abertas.has(e.id);
     return (i === ETAPAS.length - 1 ? '<span class="divisor" aria-hidden="true"></span>' : '') +
       `<button class="etapa" type="button" data-etapa="${e.id}" aria-pressed="${on}">
@@ -628,11 +633,12 @@ function linhaTarefa(t) {
 }
 
 function renderFila() {
-  document.getElementById('total').textContent = TAREFAS.length;
-  document.getElementById('fila').innerHTML = TAREFAS.length === 0
+  const VIS = visiveis();
+  document.getElementById('total').textContent = VIS.length;
+  document.getElementById('fila').innerHTML = VIS.length === 0
     ? `<p class="carregando">${EU.papel === 'dono' ? 'Nenhuma tarefa ainda. Use “Nova tarefa”.' : 'Nenhuma tarefa por enquanto.'}</p>`
     : ETAPAS.map(e => {
-      const itens = TAREFAS.filter(t => etapaT(t) === e.id), aberto = abertas.has(e.id);
+      const itens = VIS.filter(t => etapaT(t) === e.id), aberto = abertas.has(e.id);
       if (e.id !== 'aprovado') itens.sort((a, b) => (a.prazo || '9999') < (b.prazo || '9999') ? -1 : (a.prazo || '9999') > (b.prazo || '9999') ? 1 : chaveCasa(a) < chaveCasa(b) ? -1 : chaveCasa(a) > chaveCasa(b) ? 1 : a.id - b.id);
       return `<section class="grupo" aria-label="${e.nome}">
         <h3><button class="grupo-bt" type="button" data-grupo="${e.id}" aria-expanded="${aberto}">
@@ -914,13 +920,13 @@ document.addEventListener('click', async e => {
   if (!el) {
     if (e.target.closest('[data-escolher]')) { escolhendoMes = !escolhendoMes; return renderContrato(); }
     const m = e.target.closest('[data-mes]');
-    if (m) { const n = Number(m.dataset.mes), atual = hojeStr().slice(0, 7); mesContrato = n ? somarMes(mesContrato || atual, n) : null; if (mesContrato === atual) mesContrato = null; renderContrato(); }
+    if (m) { const n = Number(m.dataset.mes), atual = hojeStr().slice(0, 7); mesContrato = n ? somarMes(mesContrato || atual, n) : null; if (mesContrato === atual) mesContrato = null; if (sel && !visiveis().some(x => x.id === sel)) sel = null; renderTopo(); renderContrato(); renderEtapas(); renderFila(); renderDetalhe(); }
     return;
   }
   const t = tarefaSel(), d = el.dataset;
   if (d.etapa) { abertas.clear(); abertas.add(d.etapa); renderEtapas(); renderFila(); return; }
   if (d.grupo) { abertas.has(d.grupo) ? abertas.delete(d.grupo) : abertas.add(d.grupo); renderEtapas(); renderFila(); return; }
-  if (d.tarefa) { const alvo = TAREFAS.find(x => x.id === Number(d.tarefa)); if (alvo && !abertas.has(etapaT(alvo))) { abertas.add(etapaT(alvo)); renderEtapas(); } sel = Number(d.tarefa); editandoInfo = false; criandoVideo = false; versaoVista = null; rascunhoTempo = null; respondendo = null; buscaC = ''; filtroC = 'todos'; todasVersoes = false; renderFila(); renderDetalhe(); const nt = tarefaSel(); await assinaturas(nt); if (sel === nt.id) renderDetalhe(); return; }
+  if (d.tarefa) { const alvo = TAREFAS.find(x => x.id === Number(d.tarefa)); if (alvo && !visiveis().includes(alvo)) { const a = hojeStr().slice(0, 7), m = mesDoVideo(alvo, a); mesContrato = m === a ? null : m; renderTopo(); renderContrato(); renderEtapas(); } if (alvo && !abertas.has(etapaT(alvo))) { abertas.add(etapaT(alvo)); renderEtapas(); } sel = Number(d.tarefa); editandoInfo = false; criandoVideo = false; versaoVista = null; rascunhoTempo = null; respondendo = null; buscaC = ''; filtroC = 'todos'; todasVersoes = false; renderFila(); renderDetalhe(); const nt = tarefaSel(); await assinaturas(nt); if (sel === nt.id) renderDetalhe(); return; }
   if (d.aba) { aba = d.aba; renderDetalhe(); return; }
   if (d.versao) { versaoVista = Number(d.versao); renderDetalhe(); return; }
   if (d.pular && d.v && Number(d.v) !== (versaoVista ?? t?.versoes.at(-1)?.numero)) { versaoVista = Number(d.v); todasVersoes = false; renderDetalhe(); if (modoRev) renderRevisao(); const q = document.getElementById('player'); if (q) q.addEventListener('loadedmetadata', () => { q.currentTime = Number(d.pular); }, { once: true }); return; }
@@ -1384,6 +1390,7 @@ async function salvarTarefa() {
   }).select('id').single();
   if (error) { erro.textContent = 'Não foi possível criar a tarefa.'; return; }
   document.getElementById('dlg-tarefa').close();
+  { const m = document.getElementById('t-mes').value; mesContrato = m === hojeStr().slice(0, 7) ? null : m; }
   sel = data.id; abertas.add('a_fazer'); aba = 'video';
   aviso('Tarefa criada.', 'ok');
   await recarregar();
