@@ -144,6 +144,10 @@ svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .det-topo h2{margin:8px 0 2px;font-size:22px;letter-spacing:-.02em}
 .det-topo .meta{font-size:12.5px;color:var(--ink-2)}
 .instr{margin:14px 0 0;padding:12px 14px;border-radius:var(--r-control);background:var(--muted);font-size:13px;white-space:pre-line}
+.f-info{margin:14px 0 0;padding:12px 14px;border-radius:var(--r-control);background:var(--muted);display:grid;gap:10px}
+.f-info label{display:grid;gap:4px;font-size:12px;font-weight:600;color:var(--ink-2)}
+.f-info textarea{min-height:90px}
+.f-info .acoes{justify-content:flex-end}
 .abas{display:flex;gap:4px;margin:16px 0;padding:3px;border-radius:var(--r-control);background:var(--muted);width:fit-content}
 .abas button{border:0;background:none;padding:7px 14px;border-radius:.65rem;font-size:13px;font-weight:600;color:var(--ink-2)}
 .abas button[aria-selected=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgb(0 0 0 / .1)}
@@ -392,6 +396,7 @@ const players = {};     // tarefa → { numero: url assinada }
 let rascunhoTempo = null;
 let velocidadeP = 1, loopP = false, verAtalhos = false;      // player
 let buscaC = '', filtroC = 'todos', todasVersoes = false, respondendo = null; // comentários
+let editandoInfo = false; // dono editando instruções e prazo da tarefa aberta
 
 // Links do Drive com a conta certa: com várias contas Google no navegador, o Drive usa a primeira
 // e o download dá 403. authuser força a conta que tem acesso às pastas.
@@ -562,10 +567,15 @@ function renderDetalhe() {
         ${t.casa_pasta_id && t.status !== 'a_fazer' ? `<button class="btn peq" type="button" data-act="duck" title="Baixa o atalho .duck que abre a pasta da casa no Cyberduck">${ico('pasta')} Abrir no Cyberduck</button>` : ''}
         ${EU.papel === 'dono' ? `<select class="campo etapa-sel" id="mudar-etapa" aria-label="Mudar etapa"><option value="">Mudar etapa…</option>${['a_fazer', 'em_edicao', 'para_revisar', 'aprovado'].filter(s => s !== etapa).map(s => `<option value="${s}">${s === 'aprovado' ? 'Aprovar' : nomeEtapa(s)}</option>`).join('')}</select>
           <button class="btn peq" type="button" data-act="links">${ico('abrir')} Link para o cliente</button>` : ''}
+        ${EU.papel === 'dono' && !editandoInfo ? `<button class="btn peq" type="button" data-act="editar-info">✎ Editar instruções e prazo</button>` : ''}
         ${EU.papel === 'dono' ? `<button class="btn peq" type="button" data-act="excluir-tarefa">${ico('lixo')} Excluir tarefa</button>` : ''}
       </div>
     </div>
-    ${t.instrucoes ? `<p class="instr">${esc(t.instrucoes)}</p>` : ''}
+    ${editandoInfo && EU.papel === 'dono' ? `<form class="f-info" id="f-info">
+        <label>Instruções para o editor<textarea class="campo" id="i-instr" placeholder="Ex.: Reels de 30 s, abrir com o drone da piscina, música calma">${esc(t.instrucoes || '')}</textarea></label>
+        <label style="max-width:220px">Prazo<input class="campo" type="date" id="i-prazo" value="${esc(t.prazo || '')}"></label>
+        <div class="acoes"><button class="btn peq" type="button" data-act="cancelar-info">Cancelar</button><button class="btn peq prim" type="submit">Salvar</button></div>
+      </form>` : t.instrucoes ? `<p class="instr">${esc(t.instrucoes)}</p>` : ''}
     <div class="abas" role="tablist">
       ${[['video', 'Vídeo'], ['linha', 'Linha do tempo']].map(([k, n]) => `<button type="button" role="tab" data-aba="${k}" aria-selected="${aba === k}">${n}</button>`).join('')}
     </div>
@@ -786,7 +796,7 @@ document.addEventListener('click', async e => {
   const t = tarefaSel(), d = el.dataset;
   if (d.etapa) { abertas.clear(); abertas.add(d.etapa); renderEtapas(); renderFila(); return; }
   if (d.grupo) { abertas.has(d.grupo) ? abertas.delete(d.grupo) : abertas.add(d.grupo); renderEtapas(); renderFila(); return; }
-  if (d.tarefa) { const alvo = TAREFAS.find(x => x.id === Number(d.tarefa)); if (alvo && !abertas.has(etapaT(alvo))) { abertas.add(etapaT(alvo)); renderEtapas(); } sel = Number(d.tarefa); versaoVista = null; rascunhoTempo = null; respondendo = null; buscaC = ''; filtroC = 'todos'; todasVersoes = false; renderFila(); renderDetalhe(); const nt = tarefaSel(); await assinaturas(nt); if (sel === nt.id) renderDetalhe(); return; }
+  if (d.tarefa) { const alvo = TAREFAS.find(x => x.id === Number(d.tarefa)); if (alvo && !abertas.has(etapaT(alvo))) { abertas.add(etapaT(alvo)); renderEtapas(); } sel = Number(d.tarefa); editandoInfo = false; versaoVista = null; rascunhoTempo = null; respondendo = null; buscaC = ''; filtroC = 'todos'; todasVersoes = false; renderFila(); renderDetalhe(); const nt = tarefaSel(); await assinaturas(nt); if (sel === nt.id) renderDetalhe(); return; }
   if (d.aba) { aba = d.aba; renderDetalhe(); return; }
   if (d.versao) { versaoVista = Number(d.versao); renderDetalhe(); return; }
   if (d.pular && d.v && Number(d.v) !== (versaoVista ?? t?.versoes.at(-1)?.numero)) { versaoVista = Number(d.v); todasVersoes = false; renderDetalhe(); if (modoRev) renderRevisao(); const q = document.getElementById('player'); if (q) q.addEventListener('loadedmetadata', () => { q.currentTime = Number(d.pular); }, { once: true }); return; }
@@ -809,6 +819,8 @@ document.addEventListener('click', async e => {
     case 'link-fechar': document.getElementById('dlg-link').close(); return;
     case 'comecar': if (t.casa_pasta_id) baixarDuck(t); return rpc('comecar_edicao', { p_tarefa: t.id }, 'Edição começou.');
     case 'duck': return baixarDuck(t);
+    case 'editar-info': editandoInfo = true; renderDetalhe(); document.getElementById('i-instr')?.focus(); return;
+    case 'cancelar-info': editandoInfo = false; return renderDetalhe();
     case 'excluir-versao': {
       const n = Number(d.numero);
       if (!confirm(`Excluir a V${n} de ${t.casa_nome}? Ela some do site com os comentários dela, e o vídeo é apagado da plataforma. Arquivos do Drive não são tocados.`)) return;
@@ -837,6 +849,16 @@ document.addEventListener('click', e => {
 });
 
 document.addEventListener('submit', async e => {
+  if (e.target.id === 'f-info') {
+    e.preventDefault();
+    const t = tarefaSel(); if (!t) return;
+    const instrucoes = document.getElementById('i-instr').value.trim(), prazo = document.getElementById('i-prazo').value || null;
+    const { error } = await SB.from('tarefas').update({ instrucoes, prazo }).eq('id', t.id);
+    if (error) { aviso('Não foi possível salvar. Tente de novo.', 'erro'); return; }
+    editandoInfo = false;
+    aviso('Instruções e prazo salvos.', 'ok');
+    return recarregar();
+  }
   if (e.target.id === 'f-coment') {
     e.preventDefault();
     const t = tarefaSel(), txt = document.getElementById('txt-coment').value.trim(); if (!t || !txt) return;
@@ -1268,7 +1290,7 @@ async function iniciar() {
   document.getElementById('app').hidden = false;
   await recarregar();
 }
-addEventListener('focus', () => { if (EU) recarregar(); });
+addEventListener('focus', () => { if (EU && !editandoInfo) recarregar(); });
 iniciar();
 </script>
 </body>
