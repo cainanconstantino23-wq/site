@@ -144,6 +144,30 @@ svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .det-topo h2{margin:8px 0 2px;font-size:22px;letter-spacing:-.02em}
 .det-topo .meta{font-size:12.5px;color:var(--ink-2)}
 .instr{margin:14px 0 0;padding:12px 14px;border-radius:var(--r-control);background:var(--muted);font-size:13px;white-space:pre-line}
+/* contrato do mês: 6 Reels + 8 Pílulas, uma casinha por vídeo */
+.contrato{padding:14px 18px 16px;margin-bottom:16px}
+.contrato-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.contrato-h .tit{margin:0;font-size:12px;font-weight:600;color:var(--ink-2)}
+.contrato-h .tit b{color:var(--ink);font-size:13px}
+.mes-nav{display:flex;align-items:center;gap:2px}
+.mes-nav button{border:0;background:none;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:var(--ink-2)}
+.mes-nav button:hover:not(:disabled){background:var(--hover);color:var(--ink)}
+.mes-nav button:disabled{opacity:.3}
+.mes-nav .hoje{width:auto;padding:0 8px;font-size:12px;font-weight:600}
+.contrato-g{display:grid;gap:14px}
+@media (min-width:720px){.contrato-g{grid-template-columns:1fr 1fr;gap:28px}}
+.ct-l{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:6px}
+.ct-l b{font-size:14px}
+.ct-l .num{font-family:var(--display);font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.ct-l .num small{font-size:13px;font-weight:600;color:var(--ink-3)}
+.casas{display:flex;gap:4px}
+.casas i{flex:1;height:10px;border-radius:3px;background:var(--muted)}
+.casas i.ok{background:var(--e-aprovado)}
+.casas i.and{background:repeating-linear-gradient(-45deg,color-mix(in srgb,var(--e-em_edicao) 38%,transparent) 0 3px,color-mix(in srgb,var(--e-em_edicao) 16%,transparent) 3px 6px)}
+.ct-s{margin:6px 0 0;font-size:12px;color:var(--ink-2)}
+.ct-s .fechou{color:var(--ok);font-weight:600}
+.tipo-sel{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink-2)}
+.tipo-sel select{padding:3px 8px;min-height:0;font-size:12.5px;font-weight:600;width:auto}
 .f-info{margin:14px 0 0;padding:12px 14px;border-radius:var(--r-control);background:var(--muted);display:grid;gap:10px}
 .f-info label{display:grid;gap:4px;font-size:12px;font-weight:600;color:var(--ink-2)}
 .f-info textarea{min-height:90px}
@@ -339,6 +363,7 @@ dialog::backdrop{background:rgb(29 28 26 / .35);backdrop-filter:blur(3px)}
   </header>
   <div id="avisos"></div>
   <div id="alerta-prazo"></div>
+  <section class="contrato vidro" id="contrato" aria-label="Contrato do mês"></section>
   <section class="fluxo vidro" aria-label="Etapas das tarefas">
     <p class="tit">Caminho de cada tarefa · toque numa etapa para abrir</p>
     <div class="etapas" id="etapas"></div>
@@ -396,6 +421,7 @@ const players = {};     // tarefa → { numero: url assinada }
 let rascunhoTempo = null;
 let velocidadeP = 1, loopP = false, verAtalhos = false;      // player
 let buscaC = '', filtroC = 'todos', todasVersoes = false, respondendo = null; // comentários
+let mesContrato = null;    // 'AAAA-MM' vendo no contrato (null = mês atual)
 let editandoInfo = false; // dono editando instruções e prazo da tarefa aberta
 
 // Links do Drive com a conta certa: com várias contas Google no navegador, o Drive usa a primeira
@@ -500,6 +526,33 @@ function renderAlertaPrazo() {
     </div></div>`;
 }
 
+// contrato mensal: aprovados no mês por tipo (uma casinha por vídeo); listrado = em andamento
+function renderContrato() {
+  const atual = hojeStr().slice(0, 7), mes = mesContrato || atual;
+  const nomeMes = new Date(mes + '-15T12:00:00Z').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' }).replace(/^./, l => l.toUpperCase());
+  const linhas = progressoContrato(TAREFAS, mes, atual);
+  document.getElementById('contrato').innerHTML = `
+    <div class="contrato-h">
+      <p class="tit">Contrato do mês · <b>${esc(nomeMes)}</b></p>
+      <div class="mes-nav">
+        <button type="button" data-mes="-1" aria-label="Mês anterior">${ico('voltar')}</button>
+        ${mes !== atual ? `<button type="button" class="hoje" data-mes="0">Este mês</button>` : ''}
+        <button type="button" data-mes="1" aria-label="Próximo mês" ${mes >= atual ? 'disabled' : ''}>${ico('chev')}</button>
+      </div>
+    </div>
+    <div class="contrato-g">${linhas.map(c => {
+      const casas = Math.max(c.meta, c.feitos);
+      const and = Math.min(c.andamento, casas - c.feitos);
+      return `<div>
+        <div class="ct-l"><b>${c.nome}</b><span class="num">${c.feitos}<small> / ${c.meta}</small></span></div>
+        <div class="casas" role="progressbar" aria-label="${c.nome} aprovados em ${esc(nomeMes)}" aria-valuemin="0" aria-valuemax="${c.meta}" aria-valuenow="${c.feitos}">
+          ${Array.from({ length: casas }, (_, i) => `<i class="${i < c.feitos ? 'ok' : i < c.feitos + and ? 'and' : ''}"></i>`).join('')}
+        </div>
+        <p class="ct-s">${c.faltam ? `Faltam ${c.faltam}` : `<span class="fechou">✓ Meta do mês fechada${c.feitos > c.meta ? ` (+${c.feitos - c.meta})` : ''}</span>`}${c.andamento ? ` · ${c.andamento} em andamento` : ''}</p>
+      </div>`;
+    }).join('')}</div>`;
+}
+
 function renderEtapas() {
   document.getElementById('etapas').innerHTML = ETAPAS.map((e, i) => {
     const n = TAREFAS.filter(t => etapaT(t) === e.id).length;
@@ -559,7 +612,7 @@ function renderDetalhe() {
       <div style="min-width:0;flex:1 1 260px">
         <span class="selo" style="background:color-mix(in srgb, ${COR(etapa)} 14%, transparent);color:${COR(etapa)}"><span class="pt" style="background:${COR(etapa)}"></span>${nomeEtapa(etapa)}${t.versoes.length ? ' · V' + t.versoes.length : ''}</span>
         <h2>${esc(t.casa_nome)}</h2>
-        <p class="meta">${esc(t.tipo)} · criada em ${diaMes(t.criada_em)}</p>
+        <p class="meta">${seletorTipo(t)} · criada em ${diaMes(t.criada_em)}</p>
         ${pr ? `<p class="det-prazo ${etapa === 'aprovado' ? '' : pr.atrasado ? 'atrasado' : pr.urgente ? 'urgente' : ''}">${ico(etapa !== 'aprovado' && (pr.atrasado || pr.urgente) ? 'alerta' : 'relogio')}Entrega: ${pr.data}${etapa === 'aprovado' ? '' : ` <small>· ${esc(pr.atrasado ? 'atrasada ' + (-pr.dias) + (pr.dias === -1 ? ' dia' : ' dias') : pr.texto)}</small>`}</p>` : ''}
       </div>
       <div class="acoes">
@@ -581,6 +634,13 @@ function renderDetalhe() {
     </div>
     <div id="aba-corpo">${aba === 'video' ? abaVideo(t) : abaLinha(t)}</div>`;
   if (aba === 'video') depoisDoDetalhe();
+}
+
+// Reels ou Pílula: o editor e o dono escolhem (decide em qual barra do contrato o vídeo conta)
+function seletorTipo(t) {
+  const tipos = EU.papel === 'dono' ? ['Reels', 'Pílula', 'Tour', 'Carrossel', 'Outro'] : ['Reels', 'Pílula'];
+  if (!tipos.includes(t.tipo)) tipos.push(t.tipo);
+  return `<label class="tipo-sel">Tipo <select class="campo" id="tipo-tarefa">${tipos.map(x => `<option ${x === t.tipo ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>`;
 }
 
 function linhaComentario(c, dono, fechada) {
@@ -780,7 +840,7 @@ async function recarregar(manterAba = true) {
   const t = tarefaSel();
   if (t) await assinaturas(t);
   if (!manterAba) aba = 'video';
-  renderTopo(); renderAlertaPrazo(); renderEtapas(); renderFila(); renderDetalhe(); atualizarRev();
+  renderTopo(); renderAlertaPrazo(); renderContrato(); renderEtapas(); renderFila(); renderDetalhe(); atualizarRev();
 }
 async function rpc(nome, args, ok) {
   const { error } = await SB.rpc(nome, args);
@@ -792,7 +852,11 @@ async function rpc(nome, args, ok) {
 
 document.addEventListener('click', async e => {
   const el = e.target.closest('[data-act],[data-etapa],[data-grupo],[data-tarefa],[data-aba],[data-versao],[data-pular],[data-apagar],[data-retomar],[data-fechar-envio]');
-  if (!el) return;
+  if (!el) {
+    const m = e.target.closest('[data-mes]');
+    if (m) { const n = Number(m.dataset.mes), atual = hojeStr().slice(0, 7); mesContrato = n ? somarMes(mesContrato || atual, n) : null; if (mesContrato === atual) mesContrato = null; renderContrato(); }
+    return;
+  }
   const t = tarefaSel(), d = el.dataset;
   if (d.etapa) { abertas.clear(); abertas.add(d.etapa); renderEtapas(); renderFila(); return; }
   if (d.grupo) { abertas.has(d.grupo) ? abertas.delete(d.grupo) : abertas.add(d.grupo); renderEtapas(); renderFila(); return; }
@@ -1162,6 +1226,10 @@ document.addEventListener('submit', async e => {
 document.addEventListener('change', async e => {
   if (e.target.id === 'filtro-c') { filtroC = e.target.value; return aplicarFiltroC(); }
   if (e.target.id === 'todas-c') { todasVersoes = e.target.checked; return renderDetalhe(); }
+  if (e.target.id === 'tipo-tarefa') {
+    const t = tarefaSel(); if (!t || e.target.value === t.tipo) return;
+    return rpc('mudar_tipo', { p_tarefa: t.id, p_tipo: e.target.value }, `Agora é ${e.target.value}.`);
+  }
   if (e.target.id === 'mudar-etapa') {
     const v = e.target.value; e.target.value = '';
     return mudarEtapa(tarefaSel(), v);

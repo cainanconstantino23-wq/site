@@ -234,3 +234,41 @@ function validadeLink(expiraEm, agora) {
   var dias = Math.floor(ms / 86400000);
   return { ativo: true, texto: dias < 1 ? 'vale por menos de 1 dia' : 'vale por mais ' + dias + (dias === 1 ? ' dia' : ' dias') };
 }
+
+// ------------------------------------------------------------ contrato mensal (6 Reels + 8 Pílulas)
+var CONTRATO = [{ tipo: 'Reels', nome: 'Reels', meta: 6 }, { tipo: 'Pílula', nome: 'Pílulas', meta: 8 }];
+
+/** "AAAA-MM" de um instante, no horário da Bahia (UTC-3, sem horário de verão). */
+function mesBahia(iso) {
+  var t = Date.parse(iso);
+  return isNaN(t) ? '' : new Date(t - 3 * 3600000).toISOString().slice(0, 7);
+}
+
+/** "AAAA-MM" somando n meses. */
+function somarMes(mes, n) {
+  var total = Number(mes.slice(0, 4)) * 12 + Number(mes.slice(5, 7)) - 1 + n;
+  var m = total % 12 + 1;
+  return Math.floor(total / 12) + '-' + (m < 10 ? '0' : '') + m;
+}
+
+/** Quando a tarefa foi aprovada: última aprovação nos eventos (ou a última mudança, se não houver evento). */
+function aprovadaEm(t) {
+  if (t.status !== 'aprovado') return null;
+  var ap = (t.eventos || []).filter(function (e) { return e.tipo === 'aprovada'; }).map(function (e) { return e.criado_em; }).sort();
+  return ap.length ? ap[ap.length - 1] : t.atualizada_em || null;
+}
+
+/** Progresso do contrato no mês: por tipo, quantos aprovados no mês e quantos ainda em andamento
+ *  (em andamento só conta no mês atual: são os vídeos que vão fechar este mês). */
+function progressoContrato(tarefas, mes, mesAtual) {
+  return CONTRATO.map(function (c) {
+    var feitos = 0, andamento = 0;
+    (tarefas || []).forEach(function (t) {
+      if (t.tipo !== c.tipo) return;
+      var ap = aprovadaEm(t);
+      if (ap) { if (mesBahia(ap) === mes) feitos++; }
+      else if (mes === mesAtual) andamento++;
+    });
+    return { tipo: c.tipo, nome: c.nome, meta: c.meta, feitos: feitos, andamento: andamento, faltam: Math.max(0, c.meta - feitos) };
+  });
+}

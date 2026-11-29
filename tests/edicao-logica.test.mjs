@@ -209,3 +209,29 @@ test('textoProgresso como no Cyberduck', () => {
   assert.equal(textoProgresso(0, 67.3 * mb, 0), '0 B de 67,3 MB (0%)');
   assert.equal(textoProgresso(5, 0, 0), '5 B de 0 B (100%)');
 });
+
+test('contrato: mesBahia usa UTC-3 e somarMes vira o ano', () => {
+  assert.equal(ctx.mesBahia('2026-12-01T02:00:00Z'), '2026-11');
+  assert.equal(ctx.mesBahia('2026-12-01T03:00:00Z'), '2026-12');
+  assert.equal(ctx.somarMes('2026-01', -1), '2025-12');
+  assert.equal(ctx.somarMes('2026-12', 1), '2027-01');
+});
+
+test('contrato: conta aprovados no mês e andamento só no mês atual', () => {
+  const ap = (tipo, quando) => ({ tipo, status: 'aprovado', eventos: [{ tipo: 'aprovada', criado_em: quando }] });
+  const tarefas = [
+    ap('Reels', '2026-11-05T12:00:00Z'), ap('Reels', '2026-11-20T12:00:00Z'), ap('Reels', '2026-10-30T12:00:00Z'),
+    ap('Pílula', '2026-11-10T12:00:00Z'),
+    { tipo: 'Reels', status: 'em_edicao', eventos: [] }, { tipo: 'Pílula', status: 'a_fazer', eventos: [] },
+    { tipo: 'Tour', status: 'aprovado', eventos: [{ tipo: 'aprovada', criado_em: '2026-11-10T12:00:00Z' }] },
+  ];
+  const nov = ctx.progressoContrato(tarefas, '2026-11', '2026-11');
+  assert.deepEqual(JSON.parse(JSON.stringify(nov.map(x => [x.tipo, x.feitos, x.andamento, x.faltam, x.meta]))), [['Reels', 2, 1, 4, 6], ['Pílula', 1, 1, 7, 8]]);
+  const out = ctx.progressoContrato(tarefas, '2026-10', '2026-11');
+  assert.deepEqual(JSON.parse(JSON.stringify(out.map(x => [x.feitos, x.andamento]))), [[1, 0], [0, 0]]);
+});
+
+test('contrato: aprovada sem evento usa atualizada_em', () => {
+  assert.equal(ctx.aprovadaEm({ status: 'aprovado', eventos: [], atualizada_em: '2026-11-02T10:00:00Z' }), '2026-11-02T10:00:00Z');
+  assert.equal(ctx.aprovadaEm({ status: 'em_edicao', eventos: [] }), null);
+});
