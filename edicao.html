@@ -154,6 +154,16 @@ svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .mes-nav button:hover:not(:disabled){background:var(--hover);color:var(--ink)}
 .mes-nav button:disabled{opacity:.3}
 .mes-nav .hoje{width:auto;padding:0 8px;font-size:12px;font-weight:600}
+.contrato-h .dir{display:flex;align-items:center;gap:8px}
+.escolha{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.escolha p{margin:0 0 10px;font-size:12px;color:var(--ink-2)}
+.escolha ul{list-style:none;margin:0;padding:0;display:grid;gap:4px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.escolha label{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:10px;font-size:13px;cursor:pointer}
+.escolha label:hover{background:var(--hover)}
+.escolha label.dentro{background:var(--accent-soft)}
+.escolha input{width:16px;height:16px;accent-color:var(--ink);flex:none}
+.escolha b{font-weight:600}
+.escolha small{display:block;color:var(--ink-2);font-size:11.5px}
 .contrato-g{display:grid;gap:14px}
 @media (min-width:720px){.contrato-g{grid-template-columns:1fr 1fr;gap:28px}}
 .ct-l{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:6px}
@@ -166,6 +176,17 @@ svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .casas i.and{background:repeating-linear-gradient(-45deg,color-mix(in srgb,var(--e-em_edicao) 38%,transparent) 0 3px,color-mix(in srgb,var(--e-em_edicao) 16%,transparent) 3px 6px)}
 .ct-s{margin:6px 0 0;font-size:12px;color:var(--ink-2)}
 .ct-s .fechou{color:var(--ok);font-weight:600}
+/* vídeos da casa: um chip por vídeo + criar outro */
+.casa-videos{margin:14px 0 0;display:grid;gap:8px}
+.casa-videos h4{margin:0;font-size:12px;font-weight:600;color:var(--ink-2)}
+.cv-lista{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.cv{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-size:12.5px;font-weight:600;color:var(--ink)}
+.cv:hover{background:var(--muted)}
+.cv[aria-current=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.cv .pt{width:7px;height:7px;border-radius:50%;flex:none}
+.cv small{font-weight:500;opacity:.7}
+.cv-novo{display:inline-flex;align-items:center;gap:6px}
+.cv-novo select{width:auto;padding:5px 8px;min-height:0;font-size:12.5px;font-weight:600}
 .tipo-sel{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink-2)}
 .tipo-sel select{padding:3px 8px;min-height:0;font-size:12.5px;font-weight:600;width:auto}
 .f-info{margin:14px 0 0;padding:12px 14px;border-radius:var(--r-control);background:var(--muted);display:grid;gap:10px}
@@ -421,6 +442,8 @@ const players = {};     // tarefa → { numero: url assinada }
 let rascunhoTempo = null;
 let velocidadeP = 1, loopP = false, verAtalhos = false;      // player
 let buscaC = '', filtroC = 'todos', todasVersoes = false, respondendo = null; // comentários
+let criandoVideo = false;  // formulário "+ Novo vídeo" aberto
+let escolhendoMes = false; // lista "Escolher vídeos" do contrato aberta
 let mesContrato = null;    // 'AAAA-MM' vendo no contrato (null = mês atual)
 let editandoInfo = false; // dono editando instruções e prazo da tarefa aberta
 
@@ -529,15 +552,18 @@ function renderAlertaPrazo() {
 // contrato mensal: aprovados no mês por tipo (uma casinha por vídeo); listrado = em andamento
 function renderContrato() {
   const atual = hojeStr().slice(0, 7), mes = mesContrato || atual;
-  const nomeMes = new Date(mes + '-15T12:00:00Z').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' }).replace(/^./, l => l.toUpperCase());
+  const tituloMes = nomeMes(mes).replace(/^./, l => l.toUpperCase());
   const linhas = progressoContrato(TAREFAS, mes, atual);
   document.getElementById('contrato').innerHTML = `
     <div class="contrato-h">
-      <p class="tit">Contrato do mês · <b>${esc(nomeMes)}</b></p>
+      <p class="tit">Contrato do mês · <b>${esc(tituloMes)}</b></p>
+      <div class="dir">
+      ${EU.papel === 'dono' && mes >= atual ? `<button class="btn peq ${escolhendoMes ? 'prim' : ''}" type="button" data-escolher="1">${escolhendoMes ? 'Pronto' : 'Escolher vídeos'}</button>` : ''}
       <div class="mes-nav">
         <button type="button" data-mes="-1" aria-label="Mês anterior">${ico('voltar')}</button>
         ${mes !== atual ? `<button type="button" class="hoje" data-mes="0">Este mês</button>` : ''}
-        <button type="button" data-mes="1" aria-label="Próximo mês" ${mes >= atual ? 'disabled' : ''}>${ico('chev')}</button>
+        <button type="button" data-mes="1" aria-label="Próximo mês" ${mes >= somarMes(atual, 6) ? 'disabled' : ''}>${ico('chev')}</button>
+      </div>
       </div>
     </div>
     <div class="contrato-g">${linhas.map(c => {
@@ -545,12 +571,29 @@ function renderContrato() {
       const and = Math.min(c.andamento, casas - c.feitos);
       return `<div>
         <div class="ct-l"><b>${c.nome}</b><span class="num">${c.feitos}<small> / ${c.meta}</small></span></div>
-        <div class="casas" role="progressbar" aria-label="${c.nome} aprovados em ${esc(nomeMes)}" aria-valuemin="0" aria-valuemax="${c.meta}" aria-valuenow="${c.feitos}">
+        <div class="casas" role="progressbar" aria-label="${c.nome} aprovados em ${esc(tituloMes)}" aria-valuemin="0" aria-valuemax="${c.meta}" aria-valuenow="${c.feitos}">
           ${Array.from({ length: casas }, (_, i) => `<i class="${i < c.feitos ? 'ok' : i < c.feitos + and ? 'and' : ''}"></i>`).join('')}
         </div>
         <p class="ct-s">${c.faltam ? `Faltam ${c.faltam}` : `<span class="fechou">✓ Meta do mês fechada${c.feitos > c.meta ? ` (+${c.feitos - c.meta})` : ''}</span>`}${c.andamento ? ` · ${c.andamento} em andamento` : ''}</p>
       </div>`;
-    }).join('')}</div>`;
+    }).join('')}</div>
+    ${EU.papel === 'dono' && escolhendoMes && mes >= atual ? escolhaHtml(mes, atual) : ''}`;
+}
+
+const nomeMes = mes => new Date(mes + '-15T12:00:00Z').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+// vídeos ainda não aprovados (de qualquer mês) para marcar no mês que está na tela
+function escolhaHtml(mes, atual) {
+  const volta = mes === atual ? somarMes(atual, 1) : atual;
+  const lista = TAREFAS.filter(t => CONTRATO.some(c => c.tipo === t.tipo) && (t.status !== 'aprovado' || mesDoVideo(t, atual) === mes))
+    .sort((a, b) => chaveCasa(a) < chaveCasa(b) ? -1 : chaveCasa(a) > chaveCasa(b) ? 1 : a.id - b.id);
+  return `<div class="escolha">
+    <p>Marque os vídeos que contam em ${esc(nomeMes(mes))}. Desmarcado, o vídeo passa para ${esc(nomeMes(volta))}.</p>
+    ${lista.length ? `<ul>${lista.map(t => {
+      const m = mesDoVideo(t, atual), dentro = m === mes, aprovado = t.status === 'aprovado';
+      return `<li><label class="${dentro ? 'dentro' : ''}"><input type="checkbox" data-mes-video="${t.id}" ${dentro ? 'checked' : ''} ${aprovado ? 'disabled' : ''}>
+        <span><b>${esc(t.casa_nome)}</b> · ${esc(rotuloVideo(t, TAREFAS))}<small>${aprovado ? 'Aprovado' : esc(nomeEtapa(etapaT(t)))} · conta em ${esc(nomeMes(m))}</small></span></label></li>`;
+    }).join('')}</ul>` : '<p>Nenhum vídeo em aberto. Crie tarefas para planejar este mês.</p>'}
+  </div>`;
 }
 
 function renderEtapas() {
@@ -570,14 +613,14 @@ function linhaTarefa(t) {
   const etapa = etapaT(t), pr = prazoInfo(t.prazo, hojeStr());
   const ultimoAjuste = [...t.eventos].reverse().find(e => e.tipo === 'ajustes');
   const sub = t.status === 'ajustes' && ultimoAjuste?.texto ? `“${esc(ultimoAjuste.texto)}”`
-    : esc(t.tipo);
+    : esc(rotuloVideo(t, TAREFAS));
   const comPrazo = pr && etapa !== 'aprovado';
   const caminho = caminhoTarefa(t.eventos);
   return `<button class="linha" type="button" data-tarefa="${t.id}" aria-pressed="${t.id === sel}">
     <span class="mini" style="background:${COR(etapa)}">${ico('video')}</span>
     <span style="min-width:0">
       <span class="nome" title="${esc(t.casa_nome)}">${esc(t.casa_nome)}</span>
-      <span class="sub">${t.versoes.length ? `<span class="v">V${t.versoes.length}</span>` : ''}<span>${t.status === 'ajustes' && ultimoAjuste?.texto ? esc(t.tipo) + ' · ' + sub : sub}</span></span>
+      <span class="sub">${t.versoes.length ? `<span class="v">V${t.versoes.length}</span>` : ''}<span>${t.status === 'ajustes' && ultimoAjuste?.texto ? esc(rotuloVideo(t, TAREFAS)) + ' · ' + sub : sub}</span></span>
       <span class="barras" role="img" aria-label="Caminho: ${esc(caminho.map(nomeEtapa).join(', '))}">${caminho.map(c => `<i style="background:${COR(c)}"></i>`).join('')}</span>
     </span>
     ${comPrazo ? `<span class="prazo ${pr.atrasado ? 'atrasado' : pr.urgente ? 'urgente' : ''}" title="Prazo ${pr.data}">${ico(pr.atrasado || pr.urgente ? 'alerta' : 'relogio')}${esc(pr.urgente ? pr.texto.replace('vence ', '') : pr.atrasado ? 'venceu ' + pr.data : pr.data)}</span>` : `<span class="data">${diaMes(t.atualizada_em)}</span>`}
@@ -590,7 +633,7 @@ function renderFila() {
     ? `<p class="carregando">${EU.papel === 'dono' ? 'Nenhuma tarefa ainda. Use “Nova tarefa”.' : 'Nenhuma tarefa por enquanto.'}</p>`
     : ETAPAS.map(e => {
       const itens = TAREFAS.filter(t => etapaT(t) === e.id), aberto = abertas.has(e.id);
-      if (e.id !== 'aprovado') itens.sort((a, b) => (a.prazo || '9999') < (b.prazo || '9999') ? -1 : (a.prazo || '9999') > (b.prazo || '9999') ? 1 : 0);
+      if (e.id !== 'aprovado') itens.sort((a, b) => (a.prazo || '9999') < (b.prazo || '9999') ? -1 : (a.prazo || '9999') > (b.prazo || '9999') ? 1 : chaveCasa(a) < chaveCasa(b) ? -1 : chaveCasa(a) > chaveCasa(b) ? 1 : a.id - b.id);
       return `<section class="grupo" aria-label="${e.nome}">
         <h3><button class="grupo-bt" type="button" data-grupo="${e.id}" aria-expanded="${aberto}">
           <span class="chev">${ico('chev')}</span><span class="pt" style="background:${COR(e.id)}"></span>${e.nome}<span class="n">${itens.length}</span>
@@ -612,7 +655,7 @@ function renderDetalhe() {
       <div style="min-width:0;flex:1 1 260px">
         <span class="selo" style="background:color-mix(in srgb, ${COR(etapa)} 14%, transparent);color:${COR(etapa)}"><span class="pt" style="background:${COR(etapa)}"></span>${nomeEtapa(etapa)}${t.versoes.length ? ' · V' + t.versoes.length : ''}</span>
         <h2>${esc(t.casa_nome)}</h2>
-        <p class="meta">${seletorTipo(t)} · criada em ${diaMes(t.criada_em)}</p>
+        <p class="meta">${seletorTipo(t)} · criada em ${diaMes(t.criada_em)}${CONTRATO.some(c => c.tipo === t.tipo) ? ` · conta em ${esc(nomeMes(mesDoVideo(t, hojeStr().slice(0, 7))))}` : ''}</p>
         ${pr ? `<p class="det-prazo ${etapa === 'aprovado' ? '' : pr.atrasado ? 'atrasado' : pr.urgente ? 'urgente' : ''}">${ico(etapa !== 'aprovado' && (pr.atrasado || pr.urgente) ? 'alerta' : 'relogio')}Entrega: ${pr.data}${etapa === 'aprovado' ? '' : ` <small>· ${esc(pr.atrasado ? 'atrasada ' + (-pr.dias) + (pr.dias === -1 ? ' dia' : ' dias') : pr.texto)}</small>`}</p>` : ''}
       </div>
       <div class="acoes">
@@ -624,6 +667,7 @@ function renderDetalhe() {
         ${EU.papel === 'dono' ? `<button class="btn peq" type="button" data-act="excluir-tarefa">${ico('lixo')} Excluir tarefa</button>` : ''}
       </div>
     </div>
+    ${videosCasaHtml(t)}
     ${editandoInfo && EU.papel === 'dono' ? `<form class="f-info" id="f-info">
         <label>Instruções para o editor<textarea class="campo" id="i-instr" placeholder="Ex.: Reels de 30 s, abrir com o drone da piscina, música calma">${esc(t.instrucoes || '')}</textarea></label>
         <label style="max-width:220px">Prazo<input class="campo" type="date" id="i-prazo" value="${esc(t.prazo || '')}"></label>
@@ -637,6 +681,21 @@ function renderDetalhe() {
 }
 
 // Reels ou Pílula: o editor e o dono escolhem (decide em qual barra do contrato o vídeo conta)
+// todos os vídeos da casa (Reels e Pílulas), cada um com a etapa; "+ Novo vídeo" cria outro na mesma casa
+function videosCasaHtml(t) {
+  const lista = videosDaCasa(t, TAREFAS);
+  const tipos = EU.papel === 'dono' ? ['Reels', 'Pílula', 'Tour', 'Carrossel', 'Outro'] : ['Reels', 'Pílula'];
+  return `<div class="casa-videos">
+    <h4>Vídeos desta casa · ${lista.length}</h4>
+    <div class="cv-lista">
+      ${lista.map(v => `<button class="cv" type="button" data-tarefa="${v.id}" aria-current="${v.id === t.id}"><span class="pt" style="background:${COR(etapaT(v))}"></span>${esc(rotuloVideo(v, TAREFAS))}<small>${esc(nomeEtapa(etapaT(v)))}</small></button>`).join('')}
+      ${criandoVideo
+        ? `<span class="cv-novo"><select class="campo" id="novo-video-tipo" aria-label="Tipo do novo vídeo">${tipos.map(x => `<option>${x}</option>`).join('')}</select><button class="btn peq prim" type="button" data-act="criar-video">Criar</button><button class="btn peq" type="button" data-act="cancelar-video">Cancelar</button></span>`
+        : `<button class="btn peq" type="button" data-act="novo-video">${ico('mais')} Novo vídeo</button>`}
+    </div>
+  </div>`;
+}
+
 function seletorTipo(t) {
   const tipos = EU.papel === 'dono' ? ['Reels', 'Pílula', 'Tour', 'Carrossel', 'Outro'] : ['Reels', 'Pílula'];
   if (!tipos.includes(t.tipo)) tipos.push(t.tipo);
@@ -853,6 +912,7 @@ async function rpc(nome, args, ok) {
 document.addEventListener('click', async e => {
   const el = e.target.closest('[data-act],[data-etapa],[data-grupo],[data-tarefa],[data-aba],[data-versao],[data-pular],[data-apagar],[data-retomar],[data-fechar-envio]');
   if (!el) {
+    if (e.target.closest('[data-escolher]')) { escolhendoMes = !escolhendoMes; return renderContrato(); }
     const m = e.target.closest('[data-mes]');
     if (m) { const n = Number(m.dataset.mes), atual = hojeStr().slice(0, 7); mesContrato = n ? somarMes(mesContrato || atual, n) : null; if (mesContrato === atual) mesContrato = null; renderContrato(); }
     return;
@@ -860,7 +920,7 @@ document.addEventListener('click', async e => {
   const t = tarefaSel(), d = el.dataset;
   if (d.etapa) { abertas.clear(); abertas.add(d.etapa); renderEtapas(); renderFila(); return; }
   if (d.grupo) { abertas.has(d.grupo) ? abertas.delete(d.grupo) : abertas.add(d.grupo); renderEtapas(); renderFila(); return; }
-  if (d.tarefa) { const alvo = TAREFAS.find(x => x.id === Number(d.tarefa)); if (alvo && !abertas.has(etapaT(alvo))) { abertas.add(etapaT(alvo)); renderEtapas(); } sel = Number(d.tarefa); editandoInfo = false; versaoVista = null; rascunhoTempo = null; respondendo = null; buscaC = ''; filtroC = 'todos'; todasVersoes = false; renderFila(); renderDetalhe(); const nt = tarefaSel(); await assinaturas(nt); if (sel === nt.id) renderDetalhe(); return; }
+  if (d.tarefa) { const alvo = TAREFAS.find(x => x.id === Number(d.tarefa)); if (alvo && !abertas.has(etapaT(alvo))) { abertas.add(etapaT(alvo)); renderEtapas(); } sel = Number(d.tarefa); editandoInfo = false; criandoVideo = false; versaoVista = null; rascunhoTempo = null; respondendo = null; buscaC = ''; filtroC = 'todos'; todasVersoes = false; renderFila(); renderDetalhe(); const nt = tarefaSel(); await assinaturas(nt); if (sel === nt.id) renderDetalhe(); return; }
   if (d.aba) { aba = d.aba; renderDetalhe(); return; }
   if (d.versao) { versaoVista = Number(d.versao); renderDetalhe(); return; }
   if (d.pular && d.v && Number(d.v) !== (versaoVista ?? t?.versoes.at(-1)?.numero)) { versaoVista = Number(d.v); todasVersoes = false; renderDetalhe(); if (modoRev) renderRevisao(); const q = document.getElementById('player'); if (q) q.addEventListener('loadedmetadata', () => { q.currentTime = Number(d.pular); }, { once: true }); return; }
@@ -885,6 +945,16 @@ document.addEventListener('click', async e => {
     case 'duck': return baixarDuck(t);
     case 'editar-info': editandoInfo = true; renderDetalhe(); document.getElementById('i-instr')?.focus(); return;
     case 'cancelar-info': editandoInfo = false; return renderDetalhe();
+    case 'novo-video': criandoVideo = true; renderDetalhe(); document.getElementById('novo-video-tipo')?.focus(); return;
+    case 'cancelar-video': criandoVideo = false; return renderDetalhe();
+    case 'criar-video': {
+      const tipo = document.getElementById('novo-video-tipo').value;
+      const { data, error } = await SB.rpc('novo_video', { p_tarefa: t.id, p_tipo: tipo });
+      if (error) { aviso('Não foi possível criar o vídeo. Tente de novo.', 'erro'); return; }
+      criandoVideo = false; sel = data; versaoVista = null; aba = 'video'; abertas.add('a_fazer');
+      aviso(`${tipo} criado em ${t.casa_nome}. Envie o vídeo abaixo.`, 'ok');
+      return recarregar();
+    }
     case 'excluir-versao': {
       const n = Number(d.numero);
       if (!confirm(`Excluir a V${n} de ${t.casa_nome}? Ela some do site com os comentários dela, e o vídeo é apagado da plataforma. Arquivos do Drive não são tocados.`)) return;
@@ -1226,6 +1296,13 @@ document.addEventListener('submit', async e => {
 document.addEventListener('change', async e => {
   if (e.target.id === 'filtro-c') { filtroC = e.target.value; return aplicarFiltroC(); }
   if (e.target.id === 'todas-c') { todasVersoes = e.target.checked; return renderDetalhe(); }
+  if (e.target.dataset?.mesVideo) {
+    const atual = hojeStr().slice(0, 7), mes = mesContrato || atual;
+    const novo = e.target.checked ? mes : mes === atual ? somarMes(atual, 1) : atual;
+    const { error } = await SB.from('tarefas').update({ mes_contrato: novo }).eq('id', Number(e.target.dataset.mesVideo));
+    if (error) { aviso('Não foi possível mudar o mês. Tente de novo.', 'erro'); e.target.checked = !e.target.checked; return; }
+    return recarregar();
+  }
   if (e.target.id === 'tipo-tarefa') {
     const t = tarefaSel(); if (!t || e.target.value === t.tipo) return;
     return rpc('mudar_tipo', { p_tarefa: t.id, p_tipo: e.target.value }, `Agora é ${e.target.value}.`);
@@ -1258,6 +1335,7 @@ async function abrirNovaTarefa() {
       <label>Tipo<select class="campo" id="t-tipo">${['Reels', 'Pílula', 'Tour', 'Carrossel', 'Outro'].map(x => `<option>${x}</option>`).join('')}</select></label>
       <label>Prazo<input class="campo" type="date" id="t-prazo"></label>
     </div>
+    <label>Conta no contrato de<select class="campo" id="t-mes">${[0, 1, 2, 3].map(n => { const a = hojeStr().slice(0, 7), m = somarMes(a, n); return `<option value="${m}" ${m === (mesContrato || a) ? 'selected' : ''}>${esc(nomeMes(m))}</option>`; }).join('')}</select></label>
     <label>Instruções para o editor<textarea class="campo" id="t-instr" placeholder="Ex.: Reels de 30 s, abrir com o drone da piscina, música calma"></textarea></label>
     <p class="dica" id="t-erro" role="alert" style="color:var(--danger)"></p>
     <div class="acoes" style="justify-content:flex-end"><button class="btn" type="button" onclick="this.closest('dialog').close()">Cancelar</button><button class="btn prim" type="submit">Criar tarefa</button></div>`;
@@ -1302,7 +1380,7 @@ async function salvarTarefa() {
   if (!casa?.nome) { erro.textContent = comDrive ? 'Escolha a pasta da casa na lista.' : 'Escreva o nome da casa.'; return; }
   const { data, error } = await SB.from('tarefas').insert({
     casa_nome: casa.nome, casa_pasta_id: casa.id, tipo: document.getElementById('t-tipo').value,
-    prazo: document.getElementById('t-prazo').value || null, instrucoes: document.getElementById('t-instr').value.trim(),
+    prazo: document.getElementById('t-prazo').value || null, mes_contrato: document.getElementById('t-mes').value, instrucoes: document.getElementById('t-instr').value.trim(),
   }).select('id').single();
   if (error) { erro.textContent = 'Não foi possível criar a tarefa.'; return; }
   document.getElementById('dlg-tarefa').close();

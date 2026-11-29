@@ -235,3 +235,31 @@ test('contrato: aprovada sem evento usa atualizada_em', () => {
   assert.equal(ctx.aprovadaEm({ status: 'aprovado', eventos: [], atualizada_em: '2026-11-02T10:00:00Z' }), '2026-11-02T10:00:00Z');
   assert.equal(ctx.aprovadaEm({ status: 'em_edicao', eventos: [] }), null);
 });
+
+test('vídeos da casa: agrupa pela pasta (ou nome) e numera por tipo', () => {
+  const v = (id, tipo, casa, pasta, quando) => ({ id, tipo, casa_nome: casa, casa_pasta_id: pasta, criada_em: quando });
+  const todas = [
+    v(1, 'Reels', 'Casa Lia', 'pastaLia123', '2026-11-01'), v(2, 'Pílula', 'Casa Lia', 'pastaLia123', '2026-11-02'),
+    v(3, 'Reels', 'Casa Lia', 'pastaLia123', '2026-11-03'), v(4, 'Reels', 'Outra', 'pastaOutra99', '2026-11-01'),
+    v(5, 'Pílula', 'Sem Drive', null, '2026-11-01'), v(6, 'Pílula', 'sem  drive', null, '2026-11-05'),
+  ];
+  assert.deepEqual(Array.from(ctx.videosDaCasa(todas[2], todas), x => x.id), [1, 2, 3]);
+  assert.equal(ctx.rotuloVideo(todas[0], todas), 'Reels 1');
+  assert.equal(ctx.rotuloVideo(todas[2], todas), 'Reels 2');
+  assert.equal(ctx.rotuloVideo(todas[1], todas), 'Pílula');
+  assert.equal(ctx.rotuloVideo(todas[3], todas), 'Reels');
+  assert.equal(ctx.rotuloVideo(todas[5], todas), 'Pílula 2');
+});
+
+test('contrato: mes_contrato escolhido manda (vídeo planejado para o mês seguinte)', () => {
+  const tarefas = [
+    { tipo: 'Reels', status: 'em_edicao', mes_contrato: '2026-12', eventos: [] },
+    { tipo: 'Reels', status: 'a_fazer', eventos: [] },
+    { tipo: 'Pílula', status: 'aprovado', mes_contrato: '2026-12', eventos: [{ tipo: 'aprovada', criado_em: '2026-11-29T12:00:00Z' }] },
+  ];
+  const dez = JSON.parse(JSON.stringify(ctx.progressoContrato(tarefas, '2026-12', '2026-11').map(x => [x.feitos, x.andamento])));
+  const nov = JSON.parse(JSON.stringify(ctx.progressoContrato(tarefas, '2026-11', '2026-11').map(x => [x.feitos, x.andamento])));
+  assert.deepEqual(dez, [[0, 1], [1, 0]]);
+  assert.deepEqual(nov, [[0, 1], [0, 0]]);
+  assert.equal(ctx.mesDoVideo({ status: 'a_fazer', eventos: [] }, '2026-11'), '2026-11');
+});

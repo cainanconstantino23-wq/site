@@ -258,17 +258,40 @@ function aprovadaEm(t) {
   return ap.length ? ap[ap.length - 1] : t.atualizada_em || null;
 }
 
-/** Progresso do contrato no mês: por tipo, quantos aprovados no mês e quantos ainda em andamento
- *  (em andamento só conta no mês atual: são os vídeos que vão fechar este mês). */
+/** Mês do contrato em que o vídeo conta: o escolhido (mes_contrato); sem ele, o da aprovação ou o mês atual. */
+function mesDoVideo(t, mesAtual) {
+  if (t.mes_contrato) return t.mes_contrato;
+  var ap = aprovadaEm(t);
+  return ap ? mesBahia(ap) : mesAtual;
+}
+
+/** Progresso do contrato no mês: por tipo, quantos vídeos do mês já aprovados e quantos ainda em andamento. */
 function progressoContrato(tarefas, mes, mesAtual) {
   return CONTRATO.map(function (c) {
     var feitos = 0, andamento = 0;
     (tarefas || []).forEach(function (t) {
-      if (t.tipo !== c.tipo) return;
-      var ap = aprovadaEm(t);
-      if (ap) { if (mesBahia(ap) === mes) feitos++; }
-      else if (mes === mesAtual) andamento++;
+      if (t.tipo !== c.tipo || mesDoVideo(t, mesAtual) !== mes) return;
+      if (t.status === 'aprovado') feitos++; else andamento++;
     });
     return { tipo: c.tipo, nome: c.nome, meta: c.meta, feitos: feitos, andamento: andamento, faltam: Math.max(0, c.meta - feitos) };
   });
+}
+
+// ------------------------------------------------------------ vídeos da casa (cada vídeo é uma tarefa; a casa junta)
+/** Chave da casa: a pasta do Drive, ou o nome quando a tarefa foi criada sem Drive. */
+function chaveCasa(t) { return t.casa_pasta_id ? 'p:' + t.casa_pasta_id : 'n:' + semAcento(t.casa_nome); }
+
+/** Vídeos da mesma casa, do mais antigo para o mais novo. */
+function videosDaCasa(t, tarefas) {
+  var k = chaveCasa(t);
+  return (tarefas || []).filter(function (x) { return chaveCasa(x) === k; }).sort(function (a, b) {
+    return a.criada_em < b.criada_em ? -1 : a.criada_em > b.criada_em ? 1 : a.id - b.id;
+  });
+}
+
+/** "Reels", ou "Reels 2" quando a casa tem mais de um vídeo do mesmo tipo. */
+function rotuloVideo(t, tarefas) {
+  var mesmos = videosDaCasa(t, tarefas).filter(function (x) { return x.tipo === t.tipo; });
+  if (mesmos.length < 2) return t.tipo;
+  return t.tipo + ' ' + (mesmos.findIndex(function (x) { return x.id === t.id; }) + 1);
 }
