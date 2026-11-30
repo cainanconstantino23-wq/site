@@ -781,7 +781,7 @@ function abaVideo(t) {
           <h4>Sua decisão</h4>
           <textarea class="campo" id="txt-ajustes" placeholder="Pedido geral de ajustes (opcional se você já comentou nos minutos)"></textarea>
           <div class="acoes">
-            <button class="btn aviso" type="button" data-act="ajustes" ${t.status === 'ajustes' && !rasc.length ? 'disabled title="Ajustes já pedidos; aguarde a nova versão"' : ''}>${ico('ajustes')} Pedir ajustes${rasc.length ? ` (${rasc.length} ${rasc.length === 1 ? 'comentário' : 'comentários'})` : ''}</button>
+            <button class="btn aviso" type="button" data-act="ajustes" id="bt-ajustes" ${t.status === 'ajustes' && !rasc.length ? 'disabled data-trava title="Ajustes já pedidos. Para pedir mais, escreva acima ou comente no vídeo"' : ''}>${ico('ajustes')} Pedir ajustes${rasc.length ? ` (${rasc.length} ${rasc.length === 1 ? 'comentário' : 'comentários'})` : ''}</button>
             <button class="btn prim" type="button" data-act="aprovar">${ico('aprovado')} Aprovar V${atual}</button>
           </div>
         </div>` : ''}
@@ -1119,6 +1119,7 @@ document.addEventListener('keydown', e => {
 
 document.addEventListener('input', e => {
   if (e.target.id === 'busca-c') { buscaC = e.target.value; aplicarFiltroC(); }
+  if (e.target.id === 'txt-ajustes') { const b = document.getElementById('bt-ajustes'); if (b?.hasAttribute('data-trava')) b.disabled = !e.target.value.trim(); }
 });
 
 // ------------------------------------------------------------ modo revisão em tela cheia (vídeo no centro, comentários à direita)
@@ -1144,7 +1145,7 @@ function topoRev(t) {
     <span class="rev-esp"></span>
     ${dono ? `<button class="rev-bt" type="button" data-act="links">${ico('abrir')} Link para o cliente</button>` : ''}
     ${dono && t.versoes.length && !fechada && ['para_revisar', 'ajustes'].includes(t.status) ? `
-      <button class="rev-bt aviso" type="button" data-act="ajustes" ${t.status === 'ajustes' && !rasc.length ? 'disabled title="Ajustes já pedidos; aguarde a nova versão"' : ''}>${ico('ajustes')} Pedir ajustes${rasc.length ? ` (${rasc.length})` : ''}</button>
+      <button class="rev-bt aviso" type="button" data-act="ajustes" ${t.status === 'ajustes' && !rasc.length ? 'disabled title="Ajustes já pedidos. Para pedir mais, comente no vídeo"' : ''}>${ico('ajustes')} Pedir ajustes${rasc.length ? ` (${rasc.length})` : ''}</button>
       <button class="rev-bt prim" type="button" data-act="aprovar">${ico('aprovado')} Aprovar V${atual}</button>` : ''}
     ${fechada ? `<span class="rev-chip ok">${ico('aprovado')} Aprovado</span>` : ''}`;
 }
