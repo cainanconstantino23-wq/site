@@ -359,7 +359,7 @@ dialog::backdrop{background:rgb(29 28 26 / .35);backdrop-filter:blur(3px)}
 .tr .nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tr .lin{margin-top:6px;color:var(--ink-2);font-variant-numeric:tabular-nums}
 .tr .atual{margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;color:var(--ink)}
-.tr.erro .prog i{background:var(--danger)} .tr.feito .prog i{background:var(--e-aprovado)}
+.tr.erro .prog i{background:var(--danger)} .tr.erro .atual{color:var(--danger);white-space:normal} .tr.feito .prog i{background:var(--e-aprovado)}
 .tr .bts{display:grid;gap:6px;justify-items:end}
 .transf-min{display:flex;align-items:center;gap:10px;width:100%;padding:10px 14px;font-size:12.5px;cursor:pointer;border:0;text-align:left}
 .transf-min .prog{flex:1;margin:0}
@@ -817,8 +817,10 @@ const ENVIOS = new Map();
 const FEITAS = [];          // concluídas nesta sessão (até fechar a página)
 const AMOSTRAS = new Map(); // chave → amostras de progresso (velocidade)
 let painelMin = false, quadroTransf = 0;
+const FASES = { preparar: 'Preparando o envio…', confirmar: 'Confirmando o recebimento…', registrar: e => `Registrando a V${e.r2.proxima}…` };
 const linhaEnvio = e => ({ chave: 'envio' + e.id, tipo: 'up', nome: e.arquivo.name, feito: e.enviado, total: e.total, estado: e.estado === 'enviando' ? 'rodando' : e.estado, fim: e.fim,
-  atual: e.estado === 'erro' ? e.erro || 'Falhou' : '', retomar: e.estado === 'erro' ? e.id : 0 });
+  atual: e.estado === 'erro' ? `Não subiu: ${e.erro || 'falhou'}. Clique em Tentar de novo.` : typeof FASES[e.fase] === 'function' ? FASES[e.fase](e) : FASES[e.fase] || '',
+  retomar: e.estado === 'erro' ? e.id : 0 });
 function arquivar(l) { if (l && l.estado !== 'rodando') FEITAS.unshift({ ...l, chave: 'feita' + FEITAS.length + Date.now(), detalhes: '', repetir: '', retomar: 0, fim: l.fim || new Date() }); }
 function renderEnvios() { if (!quadroTransf) quadroTransf = requestAnimationFrame(() => { quadroTransf = 0; desenharTransf(); }); }
 setInterval(() => { if (document.querySelector('#envios .tr.rodando')) renderEnvios(); }, 1000); // velocidade e tempo andam mesmo sem evento
@@ -846,7 +848,7 @@ function desenharTransf() {
     <div class="transf-lista">${todas.map(l => {
       const pct = l.estado === 'feito' ? 100 : l.total ? Math.floor(l.feito / l.total * 100) : 0;
       const texto = l.estado === 'feito' ? `Concluída · ${tamanhoLegivel(l.total)} · ${hora(l.fim)}`
-        : l.estado === 'erro' ? `Parou · ${textoProgresso(l.feito, l.total, 0)}`
+        : l.estado === 'erro' ? `Parou em ${textoProgresso(l.feito, l.total, 0)}`
         : textoProgresso(l.feito, l.total, velocidade(AMOSTRAS.get(l.chave)));
       return `<div class="tr ${l.estado}">
         <span class="seta" aria-label="${l.tipo === 'up' ? 'Envio' : 'Download'}">${l.tipo === 'up' ? '↑' : '↓'}</span>
@@ -863,35 +865,52 @@ function desenharTransf() {
 }
 // ------------------------------------------------------------ versão de aprovação no R2 (não vai para o Drive)
 async function enviarVersaoR2(t, arquivo, nota) {
-  const e = { id: ++envioSeq, arquivo, total: arquivo.size, enviado: 0, estado: 'enviando', r2: { tarefa: t.id, chave: null, enviado: false, nota } };
+  const e = { id: ++envioSeq, arquivo, total: arquivo.size, enviado: 0, estado: 'enviando', r2: { tarefa: t.id, chave: null, enviado: false, nota, proxima: (t.versoes.at(-1)?.numero || 0) + 1 } };
   ENVIOS.set(e.id, e); renderEnvios();
   await continuarR2(e);
 }
 /** Envia (se ainda não foi) e registra a versão. "Tentar de novo" volta aqui: o que já chegou não é reenviado. */
 async function continuarR2(e) {
-  e.estado = 'enviando'; e.erro = ''; renderEnvios();
+  e.estado = 'enviando'; e.erro = ''; e.fase = 'preparar'; renderEnvios();
+  let http = null;
   try {
     if (!e.r2.enviado) {
       const tipo = e.arquivo.type || 'video/mp4';
       const { url, chave } = await api('/api/r2/envio', { method: 'POST', body: JSON.stringify({ tarefa: e.r2.tarefa, nome: e.arquivo.name, tipo, tamanho: e.arquivo.size }) });
-      e.r2.chave = chave; e.enviado = 0;
-      const st = await new Promise(ok => {
+      e.r2.chave = chave; e.enviado = 0; e.fase = 'enviar'; renderEnvios();
+      const r = await new Promise(ok => {
         const x = new XMLHttpRequest(); e.xhr = x;
         x.open('PUT', url); x.setRequestHeader('Content-Type', tipo);
-        x.upload.onprogress = ev => { e.enviado = ev.loaded; renderEnvios(); };
-        x.onload = () => ok(x.status); x.onerror = x.onabort = x.ontimeout = () => ok(0);
+        // 100% aqui só quer dizer que o computador terminou de mandar; falta o armazenamento confirmar
+        x.upload.onprogress = ev => { e.enviado = ev.loaded; if (ev.lengthComputable && ev.loaded >= ev.total) e.fase = 'confirmar'; renderEnvios(); };
+        x.onload = () => ok({ st: x.status, txt: x.responseText || '' });
+        x.onerror = () => ok({ st: 0, txt: 'erro de rede' }); x.onabort = () => ok({ st: 0, txt: 'cancelado' }); x.ontimeout = () => ok({ st: 0, txt: 'tempo esgotado' });
         x.send(e.arquivo);
       });
-      if (st < 200 || st >= 300) throw new Error(st ? `O armazenamento respondeu ${st}.` : 'A conexão caiu. Tente de novo.');
+      if (r.st < 200 || r.st >= 300) {
+        http = r.st;
+        const codigo = /<Code>(.*?)<\/Code>/.exec(r.txt)?.[1];
+        const err = new Error(r.st ? `o armazenamento recusou (${r.st}${codigo ? ' ' + codigo : ''})` : `a conexão caiu durante o envio (${r.txt})`);
+        err.etapa = e.fase === 'confirmar' ? 'confirmar' : 'enviar';
+        throw err;
+      }
       e.r2.enviado = true; e.enviado = e.total;
     }
-    const { numero } = await api('/api/tarefas/versao', { method: 'POST', body: JSON.stringify({ tarefa: e.r2.tarefa, r2: e.r2.chave, nome: e.arquivo.name, nota: e.r2.nota }) });
-    e.estado = 'feito'; e.fim = new Date(); arquivar(linhaEnvio(e)); ENVIOS.delete(e.id); renderEnvios();
+    e.fase = 'registrar'; renderEnvios();
+    let numero;
+    try { ({ numero } = await api('/api/tarefas/versao', { method: 'POST', body: JSON.stringify({ tarefa: e.r2.tarefa, r2: e.r2.chave, nome: e.arquivo.name, nota: e.r2.nota }) })); }
+    catch (err) { err.etapa = 'registrar'; throw err; }
+    e.estado = 'feito'; e.fase = ''; e.fim = new Date(); arquivar(linhaEnvio(e)); ENVIOS.delete(e.id); renderEnvios();
     aviso(`V${numero} enviada para revisão.`, 'ok');
     versaoVista = null; aba = 'video';
     await recarregar();
   } catch (err) {
-    e.estado = 'erro'; e.erro = MSG[err.codigo] || err.message || 'Falhou'; renderEnvios();
+    const etapa = err.etapa || (e.fase === 'preparar' ? 'preparar' : e.fase);
+    if (err.codigo === 'r2_nao_chegou') e.r2.enviado = false; // o "Tentar de novo" manda o arquivo outra vez
+    e.estado = 'erro'; e.erro = (MSG[err.codigo] || err.message || 'falhou').replace(/\.?\s*Tente de novo\.?$/, '').replace(/\.$/, ''); renderEnvios();
+    aviso(`O vídeo ${e.arquivo.name} não subiu: ${e.erro}. Use “Tentar de novo” em Transferências.`, 'erro');
+    SB.rpc('registrar_falha_envio', { p_tarefa: e.r2.tarefa, p_arquivo: e.arquivo.name, p_tamanho: e.total, p_enviado: e.enviado, p_etapa: etapa,
+      p_erro: String(err.codigo || err.message || ''), p_http: http ?? err.status ?? null, p_navegador: navigator.userAgent }).then(({ error }) => { if (error) console.error('Falha ao registrar a falha:', error); });
   }
 }
 async function excluirPeloServidor(caminho, ok) {
