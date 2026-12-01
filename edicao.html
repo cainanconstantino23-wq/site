@@ -669,12 +669,13 @@ function renderDetalhe() {
         ${t.casa_pasta_id && t.status !== 'a_fazer' ? `<button class="btn peq" type="button" data-act="duck" title="Baixa o atalho .duck que abre a pasta da casa no Cyberduck">${ico('pasta')} Abrir no Cyberduck</button>` : ''}
         ${EU.papel === 'dono' ? `<select class="campo etapa-sel" id="mudar-etapa" aria-label="Mudar etapa"><option value="">Mudar etapa…</option>${['a_fazer', 'em_edicao', 'para_revisar', 'aprovado'].filter(s => s !== etapa).map(s => `<option value="${s}">${s === 'aprovado' ? 'Aprovar' : nomeEtapa(s)}</option>`).join('')}</select>
           <button class="btn peq" type="button" data-act="links">${ico('abrir')} Link para o cliente</button>` : ''}
-        ${EU.papel === 'dono' && !editandoInfo ? `<button class="btn peq" type="button" data-act="editar-info">✎ Editar instruções e prazo</button>` : ''}
+        ${EU.papel === 'dono' && !editandoInfo ? `<button class="btn peq" type="button" data-act="editar-info">✎ Editar nome, instruções e prazo</button>` : ''}
         ${EU.papel === 'dono' ? `<button class="btn peq" type="button" data-act="excluir-tarefa">${ico('lixo')} Excluir tarefa</button>` : ''}
       </div>
     </div>
     ${videosCasaHtml(t)}
     ${editandoInfo && EU.papel === 'dono' ? `<form class="f-info" id="f-info">
+        <label>Nome da casa<input class="campo" id="i-casa" required maxlength="120" value="${esc(t.casa_nome || '')}"></label>
         <label>Instruções para o editor<textarea class="campo" id="i-instr" placeholder="Ex.: Reels de 30 s, abrir com o drone da piscina, música calma">${esc(t.instrucoes || '')}</textarea></label>
         <label style="max-width:220px">Prazo<input class="campo" type="date" id="i-prazo" value="${esc(t.prazo || '')}"></label>
         <div class="acoes"><button class="btn peq" type="button" data-act="cancelar-info">Cancelar</button><button class="btn peq prim" type="submit">Salvar</button></div>
@@ -968,7 +969,7 @@ document.addEventListener('click', async e => {
     case 'link-fechar': document.getElementById('dlg-link').close(); return;
     case 'comecar': if (t.casa_pasta_id) baixarDuck(t); return rpc('comecar_edicao', { p_tarefa: t.id }, 'Edição começou.');
     case 'duck': return baixarDuck(t);
-    case 'editar-info': editandoInfo = true; renderDetalhe(); document.getElementById('i-instr')?.focus(); return;
+    case 'editar-info': editandoInfo = true; renderDetalhe(); document.getElementById('i-casa')?.focus(); return;
     case 'cancelar-info': editandoInfo = false; return renderDetalhe();
     case 'novo-video': criandoVideo = true; renderDetalhe(); document.getElementById('novo-video-tipo')?.focus(); return;
     case 'cancelar-video': criandoVideo = false; return renderDetalhe();
@@ -1012,10 +1013,18 @@ document.addEventListener('submit', async e => {
     e.preventDefault();
     const t = tarefaSel(); if (!t) return;
     const instrucoes = document.getElementById('i-instr').value.trim(), prazo = document.getElementById('i-prazo').value || null;
+    const casa = document.getElementById('i-casa').value.trim();
+    if (!casa) { aviso('O nome da casa não pode ficar vazio.', 'erro'); return; }
     const { error } = await SB.from('tarefas').update({ instrucoes, prazo }).eq('id', t.id);
     if (error) { aviso('Não foi possível salvar. Tente de novo.', 'erro'); return; }
+    // o nome vale para todos os vídeos da casa, senão eles se separam na lista
+    if (casa !== t.casa_nome) {
+      const ids = videosDaCasa(t, TAREFAS).map(v => v.id);
+      const { error: eNome } = await SB.from('tarefas').update({ casa_nome: casa }).in('id', ids);
+      if (eNome) { aviso('Instruções e prazo salvos, mas o nome da casa não mudou. Tente de novo.', 'erro'); return recarregar(); }
+    }
     editandoInfo = false;
-    aviso('Instruções e prazo salvos.', 'ok');
+    aviso(casa !== t.casa_nome ? 'Nome da casa, instruções e prazo salvos.' : 'Instruções e prazo salvos.', 'ok');
     return recarregar();
   }
   if (e.target.id === 'f-coment') {
