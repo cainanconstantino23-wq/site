@@ -142,6 +142,12 @@ svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .selo{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:600;border-radius:999px;padding:3px 10px}
 .selo .pt{width:6px;height:6px;border-radius:50%}
 .det-topo h2{margin:8px 0 2px;font-size:22px;letter-spacing:-.02em}
+.casa-nome{display:flex;align-items:center;gap:6px;min-width:0}
+.casa-nome h2{min-width:0;overflow-wrap:anywhere}
+.bt-lapis{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;margin-top:6px;flex:none;border:0;border-radius:999px;background:transparent;color:var(--ink-2);cursor:pointer}
+.bt-lapis:hover,.bt-lapis:focus-visible{background:var(--muted);color:var(--ink)}
+.f-casa{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 2px}
+.f-casa .campo{flex:1 1 220px;min-width:0;font-size:16px;font-weight:600}
 .det-topo .meta{font-size:12.5px;color:var(--ink-2)}
 .instr{margin:14px 0 0;padding:12px 14px;border-radius:var(--r-control);background:var(--muted);font-size:13px;white-space:pre-line}
 /* contrato do mês: 6 Reels + 8 Pílulas, uma casinha por vídeo */
@@ -412,6 +418,7 @@ const SB = supabase.createClient('https://prrqshhnhvehvyafitax.supabase.co', 'sb
 
 const COR = id => `var(--e-${id})`;
 const ICO = {
+  lapis:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
   relogio:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   alerta:'<path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4.5M12 17.5v.01"/>',
   a_fazer:'<path d="M9 4.5h6M9 4.5a1.5 1.5 0 0 0-1.5 1.5v.5h9V6A1.5 1.5 0 0 0 15 4.5M7.5 6.5H6a1.5 1.5 0 0 0-1.5 1.5v11A1.5 1.5 0 0 0 6 20.5h12a1.5 1.5 0 0 0 1.5-1.5V8A1.5 1.5 0 0 0 18 6.5h-1.5"/>',
@@ -445,6 +452,7 @@ let buscaC = '', filtroC = 'todos', todasVersoes = false, respondendo = null; //
 let criandoVideo = false;  // formulário "+ Novo vídeo" aberto
 let escolhendoMes = false; // lista "Escolher vídeos" do contrato aberta
 let mesContrato = null;    // 'AAAA-MM' vendo no contrato (null = mês atual)
+let editandoNome = false; // dono renomeando a casa da tarefa aberta
 let editandoInfo = false; // dono editando instruções e prazo da tarefa aberta
 
 // Links do Drive com a conta certa: com várias contas Google no navegador, o Drive usa a primeira
@@ -660,7 +668,9 @@ function renderDetalhe() {
     <div class="det-topo">
       <div style="min-width:0;flex:1 1 260px">
         <span class="selo" style="background:color-mix(in srgb, ${COR(etapa)} 14%, transparent);color:${COR(etapa)}"><span class="pt" style="background:${COR(etapa)}"></span>${nomeEtapa(etapa)}${t.versoes.length ? ' · V' + t.versoes.length : ''}</span>
-        <h2>${esc(t.casa_nome)}</h2>
+        ${editandoNome && EU.papel === 'dono'
+          ? `<form class="f-casa" id="f-casa"><input class="campo" id="i-casa" required maxlength="120" aria-label="Nome da casa" value="${esc(t.casa_nome || '')}"><button class="btn peq" type="button" data-act="cancelar-nome">Cancelar</button><button class="btn peq prim" type="submit">Salvar</button></form>`
+          : `<div class="casa-nome"><h2>${esc(t.casa_nome)}</h2>${EU.papel === 'dono' ? `<button class="bt-lapis" type="button" data-act="editar-nome" aria-label="Editar nome da casa" title="Editar nome da casa">${ico('lapis')}</button>` : ''}</div>`}
         <p class="meta">${seletorTipo(t)} · criada em ${diaMes(t.criada_em)}${CONTRATO.some(c => c.tipo === t.tipo) ? ` · conta em ${esc(nomeMes(mesDoVideo(t, hojeStr().slice(0, 7))))}` : ''}</p>
         ${pr ? `<p class="det-prazo ${etapa === 'aprovado' ? '' : pr.atrasado ? 'atrasado' : pr.urgente ? 'urgente' : ''}">${ico(etapa !== 'aprovado' && (pr.atrasado || pr.urgente) ? 'alerta' : 'relogio')}Entrega: ${pr.data}${etapa === 'aprovado' ? '' : ` <small>· ${esc(pr.atrasado ? 'atrasada ' + (-pr.dias) + (pr.dias === -1 ? ' dia' : ' dias') : pr.texto)}</small>`}</p>` : ''}
       </div>
@@ -669,13 +679,12 @@ function renderDetalhe() {
         ${t.casa_pasta_id && t.status !== 'a_fazer' ? `<button class="btn peq" type="button" data-act="duck" title="Baixa o atalho .duck que abre a pasta da casa no Cyberduck">${ico('pasta')} Abrir no Cyberduck</button>` : ''}
         ${EU.papel === 'dono' ? `<select class="campo etapa-sel" id="mudar-etapa" aria-label="Mudar etapa"><option value="">Mudar etapa…</option>${['a_fazer', 'em_edicao', 'para_revisar', 'aprovado'].filter(s => s !== etapa).map(s => `<option value="${s}">${s === 'aprovado' ? 'Aprovar' : nomeEtapa(s)}</option>`).join('')}</select>
           <button class="btn peq" type="button" data-act="links">${ico('abrir')} Link para o cliente</button>` : ''}
-        ${EU.papel === 'dono' && !editandoInfo ? `<button class="btn peq" type="button" data-act="editar-info">✎ Editar nome, instruções e prazo</button>` : ''}
+        ${EU.papel === 'dono' && !editandoInfo ? `<button class="btn peq" type="button" data-act="editar-info">✎ Editar instruções e prazo</button>` : ''}
         ${EU.papel === 'dono' ? `<button class="btn peq" type="button" data-act="excluir-tarefa">${ico('lixo')} Excluir tarefa</button>` : ''}
       </div>
     </div>
     ${videosCasaHtml(t)}
     ${editandoInfo && EU.papel === 'dono' ? `<form class="f-info" id="f-info">
-        <label>Nome da casa<input class="campo" id="i-casa" required maxlength="120" value="${esc(t.casa_nome || '')}"></label>
         <label>Instruções para o editor<textarea class="campo" id="i-instr" placeholder="Ex.: Reels de 30 s, abrir com o drone da piscina, música calma">${esc(t.instrucoes || '')}</textarea></label>
         <label style="max-width:220px">Prazo<input class="campo" type="date" id="i-prazo" value="${esc(t.prazo || '')}"></label>
         <div class="acoes"><button class="btn peq" type="button" data-act="cancelar-info">Cancelar</button><button class="btn peq prim" type="submit">Salvar</button></div>
@@ -946,7 +955,7 @@ document.addEventListener('click', async e => {
   const t = tarefaSel(), d = el.dataset;
   if (d.etapa) { abertas.clear(); abertas.add(d.etapa); renderEtapas(); renderFila(); return; }
   if (d.grupo) { abertas.has(d.grupo) ? abertas.delete(d.grupo) : abertas.add(d.grupo); renderEtapas(); renderFila(); return; }
-  if (d.tarefa) { const alvo = TAREFAS.find(x => x.id === Number(d.tarefa)); if (alvo && !visiveis().includes(alvo)) { const a = hojeStr().slice(0, 7), m = mesDoVideo(alvo, a); mesContrato = m === a ? null : m; renderTopo(); renderContrato(); renderEtapas(); } if (alvo && !abertas.has(etapaT(alvo))) { abertas.add(etapaT(alvo)); renderEtapas(); } sel = Number(d.tarefa); editandoInfo = false; criandoVideo = false; versaoVista = null; rascunhoTempo = null; respondendo = null; buscaC = ''; filtroC = 'todos'; todasVersoes = false; renderFila(); renderDetalhe(); const nt = tarefaSel(); await assinaturas(nt); if (sel === nt.id) renderDetalhe(); return; }
+  if (d.tarefa) { const alvo = TAREFAS.find(x => x.id === Number(d.tarefa)); if (alvo && !visiveis().includes(alvo)) { const a = hojeStr().slice(0, 7), m = mesDoVideo(alvo, a); mesContrato = m === a ? null : m; renderTopo(); renderContrato(); renderEtapas(); } if (alvo && !abertas.has(etapaT(alvo))) { abertas.add(etapaT(alvo)); renderEtapas(); } sel = Number(d.tarefa); editandoInfo = false; editandoNome = false; criandoVideo = false; versaoVista = null; rascunhoTempo = null; respondendo = null; buscaC = ''; filtroC = 'todos'; todasVersoes = false; renderFila(); renderDetalhe(); const nt = tarefaSel(); await assinaturas(nt); if (sel === nt.id) renderDetalhe(); return; }
   if (d.aba) { aba = d.aba; renderDetalhe(); return; }
   if (d.versao) { versaoVista = Number(d.versao); renderDetalhe(); return; }
   if (d.pular && d.v && Number(d.v) !== (versaoVista ?? t?.versoes.at(-1)?.numero)) { versaoVista = Number(d.v); todasVersoes = false; renderDetalhe(); if (modoRev) renderRevisao(); const q = document.getElementById('player'); if (q) q.addEventListener('loadedmetadata', () => { q.currentTime = Number(d.pular); }, { once: true }); return; }
@@ -969,7 +978,9 @@ document.addEventListener('click', async e => {
     case 'link-fechar': document.getElementById('dlg-link').close(); return;
     case 'comecar': if (t.casa_pasta_id) baixarDuck(t); return rpc('comecar_edicao', { p_tarefa: t.id }, 'Edição começou.');
     case 'duck': return baixarDuck(t);
-    case 'editar-info': editandoInfo = true; renderDetalhe(); document.getElementById('i-casa')?.focus(); return;
+    case 'editar-info': editandoInfo = true; renderDetalhe(); document.getElementById('i-instr')?.focus(); return;
+    case 'editar-nome': editandoNome = true; renderDetalhe(); { const i = document.getElementById('i-casa'); i?.focus(); i?.select(); } return;
+    case 'cancelar-nome': editandoNome = false; return renderDetalhe();
     case 'cancelar-info': editandoInfo = false; return renderDetalhe();
     case 'novo-video': criandoVideo = true; renderDetalhe(); document.getElementById('novo-video-tipo')?.focus(); return;
     case 'cancelar-video': criandoVideo = false; return renderDetalhe();
@@ -1009,22 +1020,28 @@ document.addEventListener('click', e => {
 });
 
 document.addEventListener('submit', async e => {
+  if (e.target.id === 'f-casa') {
+    e.preventDefault();
+    const t = tarefaSel(); if (!t) return;
+    const casa = document.getElementById('i-casa').value.trim();
+    if (!casa) { aviso('O nome da casa não pode ficar vazio.', 'erro'); return; }
+    if (casa === t.casa_nome) { editandoNome = false; return renderDetalhe(); }
+    // o nome vale para todos os vídeos da casa, senão eles se separam na lista
+    const ids = videosDaCasa(t, TAREFAS).map(v => v.id);
+    const { error } = await SB.from('tarefas').update({ casa_nome: casa }).in('id', ids);
+    if (error) { aviso('Não foi possível renomear a casa. Tente de novo.', 'erro'); return; }
+    editandoNome = false;
+    aviso('Nome da casa salvo.', 'ok');
+    return recarregar();
+  }
   if (e.target.id === 'f-info') {
     e.preventDefault();
     const t = tarefaSel(); if (!t) return;
     const instrucoes = document.getElementById('i-instr').value.trim(), prazo = document.getElementById('i-prazo').value || null;
-    const casa = document.getElementById('i-casa').value.trim();
-    if (!casa) { aviso('O nome da casa não pode ficar vazio.', 'erro'); return; }
     const { error } = await SB.from('tarefas').update({ instrucoes, prazo }).eq('id', t.id);
     if (error) { aviso('Não foi possível salvar. Tente de novo.', 'erro'); return; }
-    // o nome vale para todos os vídeos da casa, senão eles se separam na lista
-    if (casa !== t.casa_nome) {
-      const ids = videosDaCasa(t, TAREFAS).map(v => v.id);
-      const { error: eNome } = await SB.from('tarefas').update({ casa_nome: casa }).in('id', ids);
-      if (eNome) { aviso('Instruções e prazo salvos, mas o nome da casa não mudou. Tente de novo.', 'erro'); return recarregar(); }
-    }
     editandoInfo = false;
-    aviso(casa !== t.casa_nome ? 'Nome da casa, instruções e prazo salvos.' : 'Instruções e prazo salvos.', 'ok');
+    aviso('Instruções e prazo salvos.', 'ok');
     return recarregar();
   }
   if (e.target.id === 'f-coment') {
@@ -1129,6 +1146,7 @@ function salvarQuadro(p) {
   } catch { aviso('Este vídeo não permite capturar o quadro (falta liberar o CORS do armazenamento).', 'erro'); }
 }
 document.addEventListener('keydown', e => {
+  if (editandoNome && e.key === 'Escape' && e.target.id === 'i-casa') { editandoNome = false; return renderDetalhe(); }
   if (modoRev && e.key === 'Escape' && !document.querySelector('dialog[open]') && !e.target.closest('input, textarea, select')) { e.preventDefault(); return fecharRevisao(); }
   if (aba !== 'video' || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.target.closest('input, textarea, select, [contenteditable]') || document.querySelector('dialog[open]')) return;
@@ -1472,7 +1490,7 @@ async function iniciar() {
   document.getElementById('app').hidden = false;
   await recarregar();
 }
-addEventListener('focus', () => { if (EU && !editandoInfo) recarregar(); });
+addEventListener('focus', () => { if (EU && !editandoInfo && !editandoNome) recarregar(); });
 iniciar();
 </script>
 </body>
