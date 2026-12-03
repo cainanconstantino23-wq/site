@@ -356,12 +356,13 @@ dialog::backdrop{background:rgb(29 28 26 / .35);backdrop-filter:blur(3px)}
 .dlg{padding:20px;display:grid;gap:12px}
 .dlg h2{margin:0;font-size:18px}
 .dlg label{font-size:12px;font-weight:600;display:grid;gap:5px}
-.lista-casas{max-height:280px;overflow:auto;border:1px solid var(--line);border-radius:var(--r-control)}
-.lista-casas button{display:flex;align-items:center;gap:8px;width:100%;border:0;border-top:1px solid var(--line);background:none;padding:9px 12px;text-align:left;font-size:13px}
-.lista-casas button:first-child{border-top:0}
-.lista-casas button:hover{background:var(--hover)}
-.lista-casas button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent);font-weight:600}
 .dois{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.zona-video{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:92px;padding:14px;border:1.5px dashed var(--line);border-radius:var(--r-control);color:var(--ink-2);font-size:13px;font-weight:400;text-align:center;cursor:pointer;transition:background .15s,border-color .15s}
+.zona-video:hover,.zona-video.sobre{border-color:var(--accent);background:var(--accent-soft)}
+.zona-video:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.zona-video.tem{border-style:solid;color:var(--ink)}
+.zona-video small{color:var(--ink-3);font-size:12px}
+.zona-video input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .subidos summary{cursor:pointer;font-weight:600;font-size:13px}
 .subidos ul{list-style:none;margin:8px 0 0;padding:0;max-height:220px;overflow:auto;display:grid;gap:4px}
 .subidos li{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;min-width:0}
@@ -855,8 +856,8 @@ function abaVideo(t) {
 
 function abaLinha(t) {
   const enviados = t.comentarios.filter(c => c.enviado);
-  const titulo = e => ({ criada: 'Tarefa criada', comecou: 'Edição começou', versao: e.versao > 1 ? `V${e.versao} reenviada com os ajustes` : 'V1 enviada para revisão', ajustes: 'Ajustes pedidos', aprovada: `V${e.versao} aprovada`, status: `Etapa mudada para ${nomeEtapa(e.texto)}` })[e.tipo];
-  const etapaEv = e => ({ criada: 'a_fazer', comecou: 'em_edicao', versao: e.versao > 1 ? 'reenviado' : 'para_revisar', ajustes: 'ajustes', aprovada: 'aprovado', status: e.texto })[e.tipo];
+  const titulo = e => ({ criada: 'Tarefa criada', comecou: 'Edição começou', versao: (e.versao === 1 && e.texto === VIDEO_CLIENTE) ? 'Vídeo da cliente anexado' : e.versao > 1 ? `V${e.versao} reenviada com os ajustes` : 'V1 enviada para revisão', ajustes: 'Ajustes pedidos', aprovada: `V${e.versao} aprovada`, status: `Etapa mudada para ${nomeEtapa(e.texto)}` })[e.tipo];
+  const etapaEv = e => ({ criada: 'a_fazer', comecou: 'em_edicao', versao: (e.versao === 1 && e.texto === VIDEO_CLIENTE) ? 'a_fazer' : e.versao > 1 ? 'reenviado' : 'para_revisar', ajustes: 'ajustes', aprovada: 'aprovado', status: e.texto })[e.tipo];
   const itens = t.eventos.map(e => {
     const notas = e.tipo === 'ajustes' ? enviados.filter(c => c.versao === e.versao && c.autor !== EU_NOME_EDITOR(t, c)) : [];
     const txt = [e.texto, ...notas.map(c => (c.tempo_seg !== null ? timecode(c.tempo_seg) + ' · ' : '') + c.texto)].filter(Boolean).join('\n');
@@ -923,8 +924,9 @@ function desenharTransf() {
     }).join('')}</div></div>`;
 }
 // ------------------------------------------------------------ versão de aprovação no R2 (não vai para o Drive)
-async function enviarVersaoR2(t, arquivo, nota) {
-  const e = { id: ++envioSeq, arquivo, total: arquivo.size, enviado: 0, estado: 'enviando', r2: { tarefa: t.id, chave: null, enviado: false, nota, proxima: (t.versoes.at(-1)?.numero || 0) + 1 } };
+const VIDEO_CLIENTE = 'Vídeo que a cliente devolveu';
+async function enviarVersaoR2(t, arquivo, nota, referencia = false) {
+  const e = { id: ++envioSeq, arquivo, total: arquivo.size, enviado: 0, estado: 'enviando', r2: { tarefa: t.id, chave: null, enviado: false, nota, referencia, proxima: (t.versoes.at(-1)?.numero || 0) + 1 } };
   ENVIOS.set(e.id, e); renderEnvios();
   await continuarR2(e);
 }
@@ -957,10 +959,10 @@ async function continuarR2(e) {
     }
     e.fase = 'registrar'; renderEnvios();
     let numero;
-    try { ({ numero } = await api('/api/tarefas/versao', { method: 'POST', body: JSON.stringify({ tarefa: e.r2.tarefa, r2: e.r2.chave, nome: e.arquivo.name, nota: e.r2.nota }) })); }
+    try { ({ numero } = await api('/api/tarefas/versao', { method: 'POST', body: JSON.stringify({ tarefa: e.r2.tarefa, r2: e.r2.chave, nome: e.arquivo.name, nota: e.r2.nota, referencia: e.r2.referencia }) })); }
     catch (err) { err.etapa = 'registrar'; throw err; }
     e.estado = 'feito'; e.fase = ''; e.fim = new Date(); arquivar(linhaEnvio(e)); ENVIOS.delete(e.id); renderEnvios();
-    aviso(`V${numero} enviada para revisão.`, 'ok');
+    aviso(e.r2.referencia ? 'Vídeo da cliente anexado.' : `V${numero} enviada para revisão.`, 'ok');
     versaoVista = null; aba = 'video';
     await recarregar();
   } catch (err) {
@@ -1455,21 +1457,18 @@ async function abrirNovaTarefa(retorno = false) {
   const a = hojeStr().slice(0, 7);
   f.innerHTML = retorno ? `<h2>Voltou da cliente</h2>
     <p class="dica" style="margin:0">Para um vídeo já entregue que a cliente devolveu para alteração. Não conta no contrato do mês. Se o vídeo foi aprovado aqui no sistema, use “Cliente pediu alteração” dentro dele.</p>
-    <label>Casa<input class="campo" id="busca-casa" placeholder="Buscar casa no Drive" autocomplete="off"></label>
-    <div class="lista-casas" id="lista-casas"><p class="carregando">Carregando as casas do Drive…</p></div>
-    <input type="hidden" id="casa-escolhida">
+    <label>Casa<input class="campo" id="busca-casa" placeholder="Ex.: 09 Casa 11 Lia - QD" autocomplete="off"></label>
     <div class="dois">
       <label>Tipo<select class="campo" id="t-tipo">${tipos.map(x => `<option>${x}</option>`).join('')}</select></label>
       <label>Entregue em<select class="campo" id="t-entregue"><option value="">Não sei</option>${Array.from({ length: 12 }, (_, n) => somarMes(a, -n)).map(m => `<option value="${m}">${esc(nomeMes(m))}</option>`).join('')}</select></label>
     </div>
     <label>Prazo da correção<input class="campo" type="date" id="t-prazo"></label>
     <label>O que a cliente pediu<textarea class="campo" id="t-instr" required placeholder="Ex.: a pílula fica muito nos quartos; mostrar mais a área externa"></textarea></label>
+    <label>Vídeo que a cliente devolveu (opcional)<span class="zona-video" id="zona-video">${ico('enviar')}<span id="zona-txt">Arraste o vídeo aqui ou clique para escolher</span><small id="zona-info">O editor vê este vídeo antes de corrigir.</small><input type="file" accept="video/*" id="t-video"></span></label>
     <p class="dica" id="t-erro" role="alert" style="color:var(--danger)"></p>
     <div class="acoes" style="justify-content:flex-end"><button class="btn" type="button" onclick="this.closest('dialog').close()">Cancelar</button><button class="btn prim" type="submit">Mandar para correção</button></div>`
   : `<h2>Nova tarefa</h2>
-    <label>Casa<input class="campo" id="busca-casa" placeholder="Buscar casa no Drive" autocomplete="off"></label>
-    <div class="lista-casas" id="lista-casas"><p class="carregando">Carregando as casas do Drive…</p></div>
-    <input type="hidden" id="casa-escolhida">
+    <label>Casa<input class="campo" id="busca-casa" placeholder="Ex.: 09 Casa 11 Lia - QD" autocomplete="off"></label>
     <div class="dois">
       <label>Tipo<select class="campo" id="t-tipo">${['Reels', 'Pílula', 'Tour', 'Carrossel', 'Outro'].map(x => `<option>${x}</option>`).join('')}</select></label>
       <label>Prazo<input class="campo" type="date" id="t-prazo"></label>
@@ -1479,44 +1478,38 @@ async function abrirNovaTarefa(retorno = false) {
     <p class="dica" id="t-erro" role="alert" style="color:var(--danger)"></p>
     <div class="acoes" style="justify-content:flex-end"><button class="btn" type="button" onclick="this.closest('dialog').close()">Cancelar</button><button class="btn prim" type="submit">Criar tarefa</button></div>`;
   dlg.showModal();
-  const lista = document.getElementById('lista-casas'), busca = document.getElementById('busca-casa'), escolhida = document.getElementById('casa-escolhida');
-  // escolher uma pasta da lista
-  lista.onclick = ev => {
-    const b = ev.target.closest('[data-casa]'); if (!b) return;
-    lista.querySelectorAll('[data-casa]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
-    escolhida.value = JSON.stringify({ id: b.dataset.casa, nome: b.dataset.nome });
-    document.getElementById('t-erro').textContent = '';
-  };
-  try {
-    const estado = await api('/api/drive/estado');
-    if (!estado.conectado || !estado.raiz) throw { codigo: estado.conectado ? 'sem_raiz' : 'drive_desconectado' };
-    busca.placeholder = `Buscar casa em ${estado.raiz.nome}`;
-    const { itens } = await api(`/api/drive?pasta=${encodeURIComponent(estado.raiz.id)}`);
-    const casas = itens.filter(i => i.tipo === 'pasta').sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR', { numeric: true }));
-    const pintar = filtro => {
-      const n = semAcentoBusca(filtro), atual = escolhida.value && JSON.parse(escolhida.value).id;
-      const vis = casas.filter(c => semAcentoBusca(c.nome).includes(n));
-      lista.innerHTML = vis.length
-        ? vis.map(c => `<button type="button" data-casa="${esc(c.id)}" data-nome="${esc(c.nome)}" aria-pressed="${c.id === atual}">${ico('pasta')} ${esc(c.nome)}</button>`).join('')
-        : '<p class="carregando">Nenhuma pasta encontrada.</p>';
-    };
-    pintar('');
-    busca.oninput = ev => pintar(ev.target.value);
-    busca.focus();
-  } catch (err) {
-    // sem Drive: escreve o nome da casa à mão
-    lista.hidden = true;
-    busca.placeholder = 'Ex.: 09 Casa 11 Lia - QD';
-    busca.insertAdjacentHTML('afterend', `<span class="dica" style="display:block;margin-top:4px">${esc(err.codigo === 'sem_raiz' ? 'O Drive está conectado, mas sem pasta de trabalho.' : MSG[err.codigo] || 'Não foi possível abrir o Drive.')} Escreva o nome da casa.</span>`);
-    busca.focus();
-  }
+  document.getElementById('busca-casa').focus();
+  videoRetorno = null;
+  if (retorno) ligarZonaVideo();
 }
-const semAcentoBusca = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+// "Voltou da cliente": vídeo arrastado do computador ou escolhido no seletor
+let videoRetorno = null;
+function ligarZonaVideo() {
+  const zona = document.getElementById('zona-video'), input = document.getElementById('t-video');
+  const escolher = arquivo => {
+    if (!arquivo) return;
+    if (!(arquivo.type || '').startsWith('video/') && !/\.(mp4|mov|m4v|webm|mkv|avi)$/i.test(arquivo.name)) {
+      document.getElementById('t-erro').textContent = 'Esse arquivo não é um vídeo.'; return;
+    }
+    videoRetorno = arquivo;
+    document.getElementById('t-erro').textContent = '';
+    zona.classList.add('tem');
+    document.getElementById('zona-txt').textContent = arquivo.name;
+    document.getElementById('zona-info').textContent = `${tamanhoLegivel(arquivo.size)} · clique ou arraste outro para trocar`;
+  };
+  input.onchange = () => { escolher(input.files[0]); input.value = ''; };
+  zona.ondragover = ev => { ev.preventDefault(); ev.dataTransfer.dropEffect = 'copy'; zona.classList.add('sobre'); };
+  zona.ondragleave = ev => { if (!zona.contains(ev.relatedTarget)) zona.classList.remove('sobre'); };
+  zona.ondrop = ev => { ev.preventDefault(); zona.classList.remove('sobre'); escolher(ev.dataTransfer.files[0]); };
+  // soltar fora da zona não abre o vídeo no lugar da página
+  const dlg = document.getElementById('dlg-tarefa');
+  dlg.ondragover = ev => ev.preventDefault();
+  dlg.ondrop = ev => ev.preventDefault();
+}
 async function salvarTarefa() {
-  const erro = document.getElementById('t-erro'), escolhida = document.getElementById('casa-escolhida').value;
-  const comDrive = !document.getElementById('lista-casas').hidden;
-  const casa = escolhida ? JSON.parse(escolhida) : comDrive ? null : { id: null, nome: document.getElementById('busca-casa').value.trim() };
-  if (!casa?.nome) { erro.textContent = comDrive ? 'Escolha a pasta da casa na lista.' : 'Escreva o nome da casa.'; return; }
+  const erro = document.getElementById('t-erro');
+  const casa = { id: null, nome: document.getElementById('busca-casa').value.trim() };
+  if (!casa.nome) { erro.textContent = 'Escreva o nome da casa.'; return; }
   if (novaRetorno) {
     const pedido = document.getElementById('t-instr').value.trim();
     if (!pedido) { erro.textContent = 'Escreva o que a cliente pediu.'; return; }
@@ -1525,8 +1518,11 @@ async function salvarTarefa() {
     if (error) { erro.textContent = 'Não foi possível criar. Tente de novo.'; return; }
     document.getElementById('dlg-tarefa').close();
     mesContrato = null; sel = data; aba = 'video';
-    aviso('Criado em “Voltaram da cliente”. Não conta no contrato.', 'ok');
-    return recarregar();
+    const video = videoRetorno; videoRetorno = null;
+    aviso(video ? 'Criado em “Voltaram da cliente”. O vídeo está subindo, acompanhe em Transferências.' : 'Criado em “Voltaram da cliente”. Não conta no contrato.', 'ok');
+    await recarregar();
+    if (video) enviarVersaoR2({ id: data, versoes: [] }, video, VIDEO_CLIENTE, true);
+    return;
   }
   const { data, error } = await SB.from('tarefas').insert({
     casa_nome: casa.nome, casa_pasta_id: casa.id, tipo: document.getElementById('t-tipo').value,

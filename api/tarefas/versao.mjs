@@ -2,6 +2,7 @@
 // GET ?tarefa=<id>  → links do player para cada versão (R2: link assinado de 6 h; Drive: repasse assinado).
 // POST { tarefa, r2, nome, nota } → registra o vídeo já enviado ao R2 como nova versão para revisar.
 // POST { tarefa, arquivo, nota } → idem com um vídeo que já está no Drive, dentro da casa ("Enviar para revisão").
+// POST { ..., referencia: true } → só no "Voltou da cliente" sem versões: guarda o vídeo devolvido como V1 sem mandar para revisar.
 // DELETE ?tarefa=&numero= → exclui a versão (regra no SQL, como o usuário) e apaga o vídeo dela no R2.
 import { exigir, falha } from '../_lib/acesso.mjs';
 import { assinar } from '../_lib/assinatura.mjs';
@@ -28,7 +29,7 @@ export async function GET(request) {
 export async function POST(request) {
   const { usuario, erro } = await exigir(request);
   if (erro) return erro;
-  const { tarefa: tarefaId, arquivo, r2, nome, nota } = await lerJson(request);
+  const { tarefa: tarefaId, arquivo, r2, nome, nota, referencia } = await lerJson(request);
   if (r2 === undefined && (typeof arquivo !== 'string' || !DRIVE_ID.test(arquivo))) return json({ erro: 'arquivo_invalido' }, 400);
   try {
     const tarefa = await tarefaDe(tarefaId);
@@ -48,11 +49,12 @@ export async function POST(request) {
     }
     const ultimas = await sb(`/rest/v1/versoes?tarefa_id=eq.${tarefa.id}&select=numero&order=numero.desc&limit=1`);
     const numero = (ultimas?.[0]?.numero || 0) + 1;
+    const soReferencia = referencia === true && tarefa.retorno_cliente && numero === 1;
     await sb('/rest/v1/versoes', {
       method: 'POST',
       body: JSON.stringify({ tarefa_id: tarefa.id, numero, ...video, nota: typeof nota === 'string' ? nota.slice(0, 2000) : '', enviada_por: usuario.nome }),
     });
-    await sb(`/rest/v1/tarefas?id=eq.${tarefa.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'para_revisar' }) });
+    if (!soReferencia) await sb(`/rest/v1/tarefas?id=eq.${tarefa.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'para_revisar' }) });
     await sb('/rest/v1/eventos', {
       method: 'POST',
       body: JSON.stringify({ tarefa_id: tarefa.id, tipo: 'versao', versao: numero, autor: usuario.nome, texto: typeof nota === 'string' ? nota.slice(0, 2000) : '' }),
