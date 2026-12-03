@@ -671,7 +671,7 @@ function retornosHtml() {
   if (!lista.length) return '';
   return `<section class="retornos" aria-label="Voltaram da cliente">
     <h3>${ico('reenviado')} Voltaram da cliente<span class="n">${lista.length}</span></h3>
-    <p class="dica">Alterações pedidas pela cliente. Não contam no contrato do mês.</p>
+    <p class="dica">Alterações pedidas pela cliente.</p>
     ${lista.map(linhaTarefa).join('')}
   </section>`;
 }
@@ -706,7 +706,7 @@ function renderDetalhe() {
         ${editandoNome && EU.papel === 'dono'
           ? `<form class="f-casa" id="f-casa"><input class="campo" id="i-casa" required maxlength="120" aria-label="Nome da casa" value="${esc(t.casa_nome || '')}"><button class="btn peq" type="button" data-act="cancelar-nome">Cancelar</button><button class="btn peq prim" type="submit">Salvar</button></form>`
           : `<div class="casa-nome"><h2>${esc(t.casa_nome)}</h2>${EU.papel === 'dono' ? `<button class="bt-lapis" type="button" data-act="editar-nome" aria-label="Editar nome da casa" title="Editar nome da casa">${ico('lapis')}</button>` : ''}</div>`}
-        <p class="meta">${seletorTipo(t)} · criada em ${diaMes(t.criada_em)}${t.retorno_cliente ? ' · não conta no contrato' : CONTRATO.some(c => c.tipo === t.tipo) ? ` · conta em ${esc(nomeMes(mesDoVideo(t, hojeStr().slice(0, 7))))}` : ''}${EU.papel === 'dono' ? ` · <label class="chk" style="display:inline-flex"><input type="checkbox" id="retorno-tarefa" ${t.retorno_cliente ? 'checked' : ''}> Voltou da cliente</label>` : ''}</p>
+        <p class="meta">${seletorTipo(t)} · criada em ${diaMes(t.criada_em)}${t.retorno_cliente ? '' : CONTRATO.some(c => c.tipo === t.tipo) ? ` · conta em ${esc(nomeMes(mesDoVideo(t, hojeStr().slice(0, 7))))}` : ''}${EU.papel === 'dono' ? ` · <label class="chk" style="display:inline-flex"><input type="checkbox" id="retorno-tarefa" ${t.retorno_cliente ? 'checked' : ''}> Voltou da cliente</label>` : ''}</p>
         ${pr ? `<p class="det-prazo ${etapa === 'aprovado' ? '' : pr.atrasado ? 'atrasado' : pr.urgente ? 'urgente' : ''}">${ico(etapa !== 'aprovado' && (pr.atrasado || pr.urgente) ? 'alerta' : 'relogio')}Entrega: ${pr.data}${etapa === 'aprovado' ? '' : ` <small>· ${esc(pr.atrasado ? 'atrasada ' + (-pr.dias) + (pr.dias === -1 ? ' dia' : ' dias') : pr.texto)}</small>`}</p>` : ''}
       </div>
       <div class="acoes">
@@ -737,7 +737,7 @@ function retornoInfoHtml(t) {
   const origem = t.origem_id && TAREFAS.find(x => x.id === t.origem_id);
   const filhos = TAREFAS.filter(x => x.origem_id === t.id);
   const partes = [];
-  if (t.retorno_cliente) partes.push(`<p><b>A cliente pediu alteração neste vídeo.</b> ${t.entregue_em ? `Entregue em ${esc(nomeMes(t.entregue_em))}. ` : ''}Não conta no contrato.</p>
+  if (t.retorno_cliente) partes.push(`<p><b>A cliente pediu alteração neste vídeo.</b> ${t.entregue_em ? `Entregue em ${esc(nomeMes(t.entregue_em))}.` : ''}</p>
     ${origem ? `<div class="acoes"><button class="btn peq" type="button" data-tarefa="${origem.id}">${ico('video')} Ver o vídeo original (${esc(rotuloVideo(origem, TAREFAS))})</button></div>` : ''}`);
   if (filhos.length) partes.push(`<div class="acoes">${filhos.map(f => `<button class="btn peq" type="button" data-tarefa="${f.id}">${ico('reenviado')} Alteração da cliente · ${esc(nomeEtapa(etapaT(f)))}</button>`).join('')}</div>`);
   if (t.status === 'aprovado') partes.push(pedindoRetorno
@@ -1466,7 +1466,7 @@ async function abrirNovaTarefa(retorno = false) {
   const tipos = EU.papel === 'dono' ? ['Reels', 'Pílula', 'Tour', 'Carrossel', 'Outro'] : ['Reels', 'Pílula'];
   const a = hojeStr().slice(0, 7);
   f.innerHTML = retorno ? `<div class="topo-dlg"><h2>Voltou da cliente</h2><button class="btn peq" type="button" id="colar-bh" title="Cola o que foi copiado no BH (Copiar para a Edição)">${ico('copiar')} Colar do BH</button></div>
-    <p class="dica" style="margin:0">Para um vídeo já entregue que a cliente devolveu para alteração. Não conta no contrato do mês. Se o vídeo foi aprovado aqui no sistema, use “Cliente pediu alteração” dentro dele.</p>
+    <p class="dica" style="margin:0">Para um vídeo já entregue que a cliente devolveu para alteração. Se o vídeo foi aprovado aqui no sistema, use “Cliente pediu alteração” dentro dele.</p>
     <label>Casa<input class="campo" id="busca-casa" placeholder="Ex.: 09 Casa 11 Lia - QD" autocomplete="off"></label>
     <div class="dois">
       <label>Tipo<select class="campo" id="t-tipo">${tipos.map(x => `<option>${x}</option>`).join('')}</select></label>
@@ -1553,7 +1553,7 @@ async function salvarTarefa() {
     document.getElementById('dlg-tarefa').close();
     mesContrato = null; sel = data; aba = 'video';
     const video = videoRetorno; videoRetorno = null;
-    aviso(video ? 'Criado em “Voltaram da cliente”. O vídeo está subindo, acompanhe em Transferências.' : 'Criado em “Voltaram da cliente”. Não conta no contrato.', 'ok');
+    aviso(video ? 'Criado em “Voltaram da cliente”. O vídeo está subindo, acompanhe em Transferências.' : 'Criado em “Voltaram da cliente”.', 'ok');
     await recarregar();
     if (video) enviarVersaoR2({ id: data, versoes: [] }, video.remoto ? { name: video.name, size: 0 } : video, VIDEO_CLIENTE, true, video.remoto);
     return;
