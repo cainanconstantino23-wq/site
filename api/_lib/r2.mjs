@@ -1,6 +1,8 @@
 // Cloudflare R2 (API compatível com S3): links assinados (SigV4) sem dependências.
 // Vídeos de aprovação da Edição. Bucket privado: o navegador só recebe links temporários.
 import { createHash, createHmac } from 'node:crypto';
+import { request as httpsRequest } from 'node:https';
+import { Readable } from 'node:stream';
 
 const sha256 = (t) => createHash('sha256').update(t).digest('hex');
 const hmac = (chave, t) => createHmac('sha256', chave).update(t).digest();
@@ -61,4 +63,37 @@ export function chaveNova(tarefaId, nomeArquivo, agora = Date.now(), aleatorio =
 /** A chave pertence a esta tarefa (e não é forjada)? */
 export function chaveDaTarefa(chave, tarefaId) {
   return typeof chave === 'string' && new RegExp(`^edicao/${Number(tarefaId)}/[0-9]+-[a-z0-9]+\\.[a-z0-9]{1,5}$`).test(chave);
+}
+
+/** Link de vídeo do BH que o servidor aceita copiar: https, bucket público do R2 (*.r2.dev) ou o domínio em BH_MIDIA_HOST. */
+export function origemPermitida(url, hostExtra = process.env.BH_MIDIA_HOST) {
+  let u;
+  try { u = new URL(url); } catch { return false; }
+  if (u.protocol !== 'https:' || u.username || u.password || u.port) return false;
+  const host = u.hostname.toLowerCase(), extra = String(hostExtra || '').trim().toLowerCase();
+  return host.endsWith('.r2.dev') || (Boolean(extra) && host === extra);
+}
+
+const erroCodigo = (codigo, mensagem) => Object.assign(new Error(mensagem || codigo), { codigo });
+
+/** Copia o vídeo de um link público (BH) para a chave do bucket, passando pelo servidor sem guardar em disco. */
+export async function copiarDeUrl(origem, chave, maximo) {
+  const r = await fetch(origem, { redirect: 'error' }).catch(() => null);
+  if (!r?.ok) throw erroCodigo('origem_falhou', `origem respondeu ${r?.status ?? 'sem resposta'}`);
+  const tamanho = Number(r.headers.get('content-length'));
+  const tipo = (r.headers.get('content-type') || 'video/mp4').split(';')[0].trim();
+  if (!tipo.startsWith('video/') && tipo !== 'application/octet-stream') { await r.body?.cancel(); throw erroCodigo('nao_e_video'); }
+  if (!tamanho || tamanho > maximo) { await r.body?.cancel(); throw erroCodigo('tamanho_invalido'); }
+  await new Promise((ok, falhou) => {
+    const req = httpsRequest(assinarUrl({ metodo: 'PUT', chave, segundos: 3600 }), {
+      method: 'PUT', headers: { 'Content-Type': tipo.startsWith('video/') ? tipo : 'video/mp4', 'Content-Length': tamanho },
+    }, (res) => {
+      let txt = '';
+      res.on('data', (d) => { txt += d; });
+      res.on('end', () => (res.statusCode >= 200 && res.statusCode < 300 ? ok() : falhou(new Error(`R2 ${res.statusCode}: ${txt.slice(0, 200)}`))));
+    });
+    req.on('error', falhou);
+    Readable.fromWeb(r.body).on('error', (e) => { req.destroy(e); falhou(e); }).pipe(req);
+  });
+  return { tamanho };
 }

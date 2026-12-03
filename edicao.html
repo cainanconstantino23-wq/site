@@ -362,6 +362,7 @@ dialog::backdrop{background:rgb(29 28 26 / .35);backdrop-filter:blur(3px)}
 .zona-video:focus-within{outline:2px solid var(--accent);outline-offset:2px}
 .zona-video.tem{border-style:solid;color:var(--ink)}
 .zona-video small{color:var(--ink-3);font-size:12px}
+.topo-dlg{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .zona-video input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .subidos summary{cursor:pointer;font-weight:600;font-size:13px}
 .subidos ul{list-style:none;margin:8px 0 0;padding:0;max-height:220px;overflow:auto;display:grid;gap:4px}
@@ -443,6 +444,7 @@ const ICO = {
   ajustes:'<path d="M12 8v5M12 16.5h.01"/><path d="M10.3 3.9 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
   reenviado:'<path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/>',
   aprovado:'<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  copiar:'<rect x="8.5" y="8.5" width="11" height="12" rx="2"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2"/>',
   chev:'<path d="m9 6 6 6-6 6"/>', mais:'<path d="M12 5v14M5 12h14"/>', pasta:'<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
   video:'<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M10 9.5v5l4.3-2.5z"/>', imagem:'<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m20.5 16-5-5-9 8.5"/>',
   arquivo:'<path d="M13.5 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9z"/><path d="M13.5 3.5V9H19"/>', baixar:'<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>',
@@ -492,6 +494,8 @@ const MSG = {
   r2_nao_chegou: 'O vídeo não chegou ao armazenamento. Tente de novo.',
   tamanho_invalido: 'O vídeo passa de 5 GB.',
   ja_aprovada: 'Esta tarefa já foi aprovada.',
+  origem_invalida: 'O link do vídeo do BH não é aceito',
+  origem_falhou: 'Não foi possível baixar o vídeo do BH',
 };
 function aviso(texto, tom = '') {
   const el = document.getElementById('avisos');
@@ -877,7 +881,7 @@ const ENVIOS = new Map();
 const FEITAS = [];          // concluídas nesta sessão (até fechar a página)
 const AMOSTRAS = new Map(); // chave → amostras de progresso (velocidade)
 let painelMin = false, quadroTransf = 0;
-const FASES = { preparar: 'Preparando o envio…', confirmar: 'Confirmando o recebimento…', registrar: e => `Registrando a V${e.r2.proxima}…` };
+const FASES = { preparar: 'Preparando o envio…', copiar: 'Copiando o vídeo do BH…', confirmar: 'Confirmando o recebimento…', registrar: e => `Registrando a V${e.r2.proxima}…` };
 const linhaEnvio = e => ({ chave: 'envio' + e.id, tipo: 'up', nome: e.arquivo.name, feito: e.enviado, total: e.total, estado: e.estado === 'enviando' ? 'rodando' : e.estado, fim: e.fim,
   atual: e.estado === 'erro' ? `Não subiu: ${e.erro || 'falhou'}. Clique em Tentar de novo.` : typeof FASES[e.fase] === 'function' ? FASES[e.fase](e) : FASES[e.fase] || '',
   retomar: e.estado === 'erro' ? e.id : 0 });
@@ -925,8 +929,8 @@ function desenharTransf() {
 }
 // ------------------------------------------------------------ versão de aprovação no R2 (não vai para o Drive)
 const VIDEO_CLIENTE = 'Vídeo que a cliente devolveu';
-async function enviarVersaoR2(t, arquivo, nota, referencia = false) {
-  const e = { id: ++envioSeq, arquivo, total: arquivo.size, enviado: 0, estado: 'enviando', r2: { tarefa: t.id, chave: null, enviado: false, nota, referencia, proxima: (t.versoes.at(-1)?.numero || 0) + 1 } };
+async function enviarVersaoR2(t, arquivo, nota, referencia = false, origem = '') {
+  const e = { id: ++envioSeq, arquivo, total: arquivo.size, enviado: 0, estado: 'enviando', r2: { tarefa: t.id, chave: null, enviado: false, nota, referencia, origem, proxima: (t.versoes.at(-1)?.numero || 0) + 1 } };
   ENVIOS.set(e.id, e); renderEnvios();
   await continuarR2(e);
 }
@@ -935,6 +939,12 @@ async function continuarR2(e) {
   e.estado = 'enviando'; e.erro = ''; e.fase = 'preparar'; renderEnvios();
   let http = null;
   try {
+    if (!e.r2.enviado && e.r2.origem) {
+      // vídeo do BH: o servidor copia do link do BH para o armazenamento da Edição
+      e.fase = 'copiar'; renderEnvios();
+      const { chave, tamanho } = await api('/api/r2/envio', { method: 'POST', body: JSON.stringify({ tarefa: e.r2.tarefa, nome: e.arquivo.name, origem: e.r2.origem }) });
+      e.r2.chave = chave; e.r2.enviado = true; e.total = e.enviado = tamanho;
+    }
     if (!e.r2.enviado) {
       const tipo = e.arquivo.type || 'video/mp4';
       const { url, chave } = await api('/api/r2/envio', { method: 'POST', body: JSON.stringify({ tarefa: e.r2.tarefa, nome: e.arquivo.name, tipo, tamanho: e.arquivo.size }) });
@@ -1455,7 +1465,7 @@ async function abrirNovaTarefa(retorno = false) {
   const dlg = document.getElementById('dlg-tarefa'), f = document.getElementById('f-tarefa');
   const tipos = EU.papel === 'dono' ? ['Reels', 'Pílula', 'Tour', 'Carrossel', 'Outro'] : ['Reels', 'Pílula'];
   const a = hojeStr().slice(0, 7);
-  f.innerHTML = retorno ? `<h2>Voltou da cliente</h2>
+  f.innerHTML = retorno ? `<div class="topo-dlg"><h2>Voltou da cliente</h2><button class="btn peq" type="button" id="colar-bh" title="Cola o que foi copiado no BH (Copiar para a Edição)">${ico('copiar')} Colar do BH</button></div>
     <p class="dica" style="margin:0">Para um vídeo já entregue que a cliente devolveu para alteração. Não conta no contrato do mês. Se o vídeo foi aprovado aqui no sistema, use “Cliente pediu alteração” dentro dele.</p>
     <label>Casa<input class="campo" id="busca-casa" placeholder="Ex.: 09 Casa 11 Lia - QD" autocomplete="off"></label>
     <div class="dois">
@@ -1482,8 +1492,25 @@ async function abrirNovaTarefa(retorno = false) {
   videoRetorno = null;
   if (retorno) ligarZonaVideo();
 }
-// "Voltou da cliente": vídeo arrastado do computador ou escolhido no seletor
-let videoRetorno = null;
+// "Voltou da cliente": vídeo arrastado do computador, escolhido no seletor ou vindo do BH ("Colar do BH")
+let videoRetorno = null; // File, ou { remoto: link do BH, name, size: 0 }
+function mostrarVideoRetorno(v) {
+  videoRetorno = v;
+  document.getElementById('t-erro').textContent = '';
+  document.getElementById('zona-video').classList.add('tem');
+  document.getElementById('zona-txt').textContent = v.remoto ? `Vídeo do BH: ${v.name}` : v.name;
+  document.getElementById('zona-info').textContent = v.remoto ? 'Vem direto do BH ao mandar · arraste outro para trocar' : `${tamanhoLegivel(v.size)} · clique ou arraste outro para trocar`;
+}
+function colarDoBH(texto) {
+  const d = lerCopiaBH(texto);
+  if (!d) { document.getElementById('t-erro').textContent = 'Não achei o que foi copiado no BH. Lá, clique em “Copiar para a Edição” e tente de novo.'; return false; }
+  if (d.casa) document.getElementById('busca-casa').value = d.casa;
+  if (d.pedido) document.getElementById('t-instr').value = d.pedido;
+  if (d.video) mostrarVideoRetorno({ remoto: d.video, name: d.nome || 'video.mp4', size: 0 });
+  else document.getElementById('t-erro').textContent = '';
+  aviso('Dados do BH colados. Confira a casa, o tipo e o prazo.', 'ok');
+  return true;
+}
 function ligarZonaVideo() {
   const zona = document.getElementById('zona-video'), input = document.getElementById('t-video');
   const escolher = arquivo => {
@@ -1491,11 +1518,7 @@ function ligarZonaVideo() {
     if (!(arquivo.type || '').startsWith('video/') && !/\.(mp4|mov|m4v|webm|mkv|avi)$/i.test(arquivo.name)) {
       document.getElementById('t-erro').textContent = 'Esse arquivo não é um vídeo.'; return;
     }
-    videoRetorno = arquivo;
-    document.getElementById('t-erro').textContent = '';
-    zona.classList.add('tem');
-    document.getElementById('zona-txt').textContent = arquivo.name;
-    document.getElementById('zona-info').textContent = `${tamanhoLegivel(arquivo.size)} · clique ou arraste outro para trocar`;
+    mostrarVideoRetorno(arquivo);
   };
   input.onchange = () => { escolher(input.files[0]); input.value = ''; };
   zona.ondragover = ev => { ev.preventDefault(); ev.dataTransfer.dropEffect = 'copy'; zona.classList.add('sobre'); };
@@ -1505,6 +1528,17 @@ function ligarZonaVideo() {
   const dlg = document.getElementById('dlg-tarefa');
   dlg.ondragover = ev => ev.preventDefault();
   dlg.ondrop = ev => ev.preventDefault();
+  // "Colar do BH": pelo botão ou com ⌘V em qualquer campo do formulário
+  document.getElementById('colar-bh').onclick = async () => {
+    let texto = '';
+    try { texto = await navigator.clipboard.readText(); }
+    catch { document.getElementById('t-erro').textContent = 'O navegador não deixou ler o que foi copiado. Clique num campo e aperte ⌘V.'; return; }
+    colarDoBH(texto);
+  };
+  dlg.onpaste = ev => {
+    const texto = ev.clipboardData?.getData('text') || '';
+    if (lerCopiaBH(texto)) { ev.preventDefault(); colarDoBH(texto); }
+  };
 }
 async function salvarTarefa() {
   const erro = document.getElementById('t-erro');
@@ -1521,7 +1555,7 @@ async function salvarTarefa() {
     const video = videoRetorno; videoRetorno = null;
     aviso(video ? 'Criado em “Voltaram da cliente”. O vídeo está subindo, acompanhe em Transferências.' : 'Criado em “Voltaram da cliente”. Não conta no contrato.', 'ok');
     await recarregar();
-    if (video) enviarVersaoR2({ id: data, versoes: [] }, video, VIDEO_CLIENTE, true);
+    if (video) enviarVersaoR2({ id: data, versoes: [] }, video.remoto ? { name: video.name, size: 0 } : video, VIDEO_CLIENTE, true, video.remoto);
     return;
   }
   const { data, error } = await SB.from('tarefas').insert({

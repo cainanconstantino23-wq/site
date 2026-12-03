@@ -105,3 +105,15 @@ test('paraRemover: aprovação mais recente há mais de 30 dias, só R2 e ainda 
   ];
   assert.deepEqual(Array.from(limpeza.paraRemover(versoes, eventos, agora), v => v.id), [1]);
 });
+
+test('origemPermitida: só https do R2 público (*.r2.dev) ou o domínio do BH configurado', () => {
+  assert.equal(r2.origemPermitida('https://pub-abc123.r2.dev/uploads/1.mp4', ''), true);
+  assert.equal(r2.origemPermitida('https://midia.bahiahomes.com/uploads/1.mp4', 'midia.bahiahomes.com'), true);
+  assert.equal(r2.origemPermitida('https://midia.bahiahomes.com/uploads/1.mp4', ''), false);
+  assert.equal(r2.origemPermitida('http://pub-abc123.r2.dev/uploads/1.mp4', ''), false);
+  assert.equal(r2.origemPermitida('https://pub-abc123.r2.dev:8443/x.mp4', ''), false);
+  assert.equal(r2.origemPermitida('https://user:x@pub-abc123.r2.dev/x.mp4', ''), false);
+  assert.equal(r2.origemPermitida('https://r2.dev.evil.com/x.mp4', ''), false);
+  assert.equal(r2.origemPermitida('https://169.254.169.254/latest', ''), false);
+  assert.equal(r2.origemPermitida('não é link', ''), false);
+});

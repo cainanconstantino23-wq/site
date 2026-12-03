@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 const ctx = {};
 vm.runInNewContext(readFileSync(new URL('../edicao-logica.js', import.meta.url), 'utf8'), ctx);
-const { ETAPAS, etapaDe, caminhoTarefa, timecode, ehPastaSaida, tamanhoLegivel, prazoInfo, nomeWindows, nomesUnicos, planoRetomada, inicioDoRange, tokenValido, esperaTentativa, ehNativoGoogle, deveRepetir, podeExcluirVersao, linhasSubida, velocidade, tempoLegivel, textoProgresso, amostrar } = ctx;
+const { ETAPAS, etapaDe, caminhoTarefa, timecode, ehPastaSaida, tamanhoLegivel, prazoInfo, nomeWindows, nomesUnicos, planoRetomada, inicioDoRange, tokenValido, esperaTentativa, ehNativoGoogle, deveRepetir, podeExcluirVersao, linhasSubida, velocidade, tempoLegivel, textoProgresso, amostrar, lerCopiaBH } = ctx;
 
 test('ETAPAS na ordem da linha do tempo', () => {
   assert.deepEqual(Array.from(ETAPAS, (e) => e.id), ['a_fazer', 'em_edicao', 'para_revisar', 'aprovado']);
@@ -309,4 +309,20 @@ test('aprovadosTotal: Reels e Pílulas aprovados em todos os meses, sem os ajust
     t('Pílula', 'aprovado', { mes_contrato: '2026-10' }), t('Pílula', 'aprovado', { retorno_cliente: true }), t('Tour', 'aprovado'),
   ];
   assert.deepEqual(JSON.parse(JSON.stringify(ctx.aprovadosTotal(todas))), [{ tipo: 'Reels', nome: 'Reels', total: 2 }, { tipo: 'Pílula', nome: 'Pílulas', total: 1 }]);
+});
+
+test('lerCopiaBH: lê a linha #edicao-daime do texto copiado no BH', () => {
+  const texto = 'Para a Edição Daime: abra…\nCasa: Casa 11 · Lia\nPedido: a\nVídeo: https://pub-x.r2.dev/uploads/2.mp4\n#edicao-daime '
+    + JSON.stringify({ v: 1, casa: ' Casa 11 · Lia ', pedido: 'Mostrar a piscina\nTirar a música', video: 'https://pub-x.r2.dev/uploads/2.mp4', nome: 'Casa 11 · Lia V2.mp4' });
+  assert.deepEqual({ ...lerCopiaBH(texto) }, { casa: 'Casa 11 · Lia', pedido: 'Mostrar a piscina\nTirar a música', video: 'https://pub-x.r2.dev/uploads/2.mp4', nome: 'Casa 11 · Lia V2.mp4' });
+});
+
+test('lerCopiaBH: texto qualquer, JSON quebrado, versão errada ou vídeo sem https', () => {
+  assert.equal(lerCopiaBH('09 Casa 11 Lia'), null);
+  assert.equal(lerCopiaBH('#edicao-daime {quebrado'), null);
+  assert.equal(lerCopiaBH('#edicao-daime ' + JSON.stringify({ v: 2, casa: 'x' })), null);
+  const d = lerCopiaBH('#edicao-daime ' + JSON.stringify({ v: 1, casa: 'x', pedido: 'y', video: 'javascript:alert(1)' }));
+  assert.equal(d.video, '');
+  assert.equal(d.nome, '');
+  assert.equal(lerCopiaBH('#edicao-daime ' + JSON.stringify({ v: 1, casa: 'x', video: 'https://pub-x.r2.dev/uploads/a%20b.mp4' })).nome, 'a b.mp4');
 });

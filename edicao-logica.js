@@ -323,3 +323,19 @@ function tarefasDoMes(tarefas, mes, mesAtual) {
     return m === mes || (mes === mesAtual && m < mesAtual && t.status !== 'aprovado');
   });
 }
+
+/** Lê o que foi copiado no BH ("Copiar para a Edição"): a última linha "#edicao-daime {json}".
+ *  Devolve { casa, pedido, video, nome } ou null se o texto não veio do BH. */
+function lerCopiaBH(texto) {
+  var m = /^#edicao-daime (\{.*\})\s*$/m.exec(String(texto || ''));
+  if (!m) return null;
+  var d;
+  try { d = JSON.parse(m[1]); } catch (e) { return null; }
+  if (!d || d.v !== 1) return null;
+  var s = function (x, n) { return typeof x === 'string' ? x.trim().slice(0, n) : ''; };
+  var video = s(d.video, 2000);
+  if (!/^https:\/\//.test(video)) video = '';
+  var nome = s(d.nome, 300);
+  if (!nome && video) { try { nome = decodeURIComponent(video.split('?')[0].split('/').pop()); } catch (e) { nome = 'video.mp4'; } }
+  return { casa: s(d.casa, 200), pedido: s(d.pedido, 4000), video: video, nome: nome };
+}
