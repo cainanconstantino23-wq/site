@@ -277,6 +277,14 @@ function progressoContrato(tarefas, mes, mesAtual) {
   });
 }
 
+/** Total de Reels e Pílulas aprovados em todos os meses (os ajustes da cliente não são vídeos novos e ficam de fora). */
+function aprovadosTotal(tarefas) {
+  return CONTRATO.map(function (c) {
+    var total = (tarefas || []).filter(function (t) { return t.tipo === c.tipo && t.status === 'aprovado' && !t.retorno_cliente; }).length;
+    return { tipo: c.tipo, nome: c.nome, total: total };
+  });
+}
+
 // ------------------------------------------------------------ vídeos da casa (cada vídeo é uma tarefa; a casa junta)
 /** Chave da casa: a pasta do Drive, ou o nome quando a tarefa foi criada sem Drive. */
 function chaveCasa(t) { return t.casa_pasta_id ? 'p:' + t.casa_pasta_id : 'n:' + semAcento(t.casa_nome); }

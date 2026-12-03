@@ -301,3 +301,12 @@ test('voltou da cliente: abertos, do prazo mais perto ao mais longe', () => {
   ];
   assert.deepEqual(Array.from(ctx.retornosAbertos(todas), x => x.id), [3, 1, 4]);
 });
+
+test('aprovadosTotal: Reels e Pílulas aprovados em todos os meses, sem os ajustes da cliente', () => {
+  const t = (tipo, status, extra = {}) => ({ tipo, status, ...extra });
+  const todas = [
+    t('Reels', 'aprovado', { mes_contrato: '2026-11' }), t('Reels', 'aprovado', { mes_contrato: '2026-12' }), t('Reels', 'em_edicao'),
+    t('Pílula', 'aprovado', { mes_contrato: '2026-10' }), t('Pílula', 'aprovado', { retorno_cliente: true }), t('Tour', 'aprovado'),
+  ];
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.aprovadosTotal(todas))), [{ tipo: 'Reels', nome: 'Reels', total: 2 }, { tipo: 'Pílula', nome: 'Pílulas', total: 1 }]);
+});

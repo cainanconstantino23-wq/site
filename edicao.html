@@ -555,10 +555,9 @@ function renderTopo() {
   document.getElementById('acoes-topo').innerHTML = EU.papel === 'dono'
     ? `<a class="btn" href="painel.html">${ico('voltar')} Prospecção</a><button class="btn" type="button" data-act="nova-retorno">${ico('reenviado')} Voltou da cliente</button><button class="btn prim" type="button" data-act="nova">${ico('mais')} Nova tarefa</button>`
     : `<span class="chip" style="background:var(--muted);color:var(--ink)">${esc(EU.nome)}</span><button class="btn" type="button" data-act="nova-retorno">${ico('reenviado')} Voltou da cliente</button><button class="btn" type="button" data-act="sair">${ico('sair')} Sair</button>`;
-  // aprovados do contrato no mês da tela (os ajustes da cliente ficam de fora)
-  const mes = mesTela(), linhas = progressoContrato(TAREFAS, mes, hojeStr().slice(0, 7));
-  document.getElementById('aprovados').innerHTML = `<span style="background:none;box-shadow:none;padding-left:0">Aprovados em ${esc(nomeMes(mes).replace(/ de \d{4}$/, ''))}</span>`
-    + linhas.map(c => `<span class="${c.feitos >= c.meta ? 'ok' : ''}"><b>${c.feitos}</b>${c.nome} de ${c.meta}</span>`).join('');
+  // aprovados no total, de todos os meses (os ajustes da cliente ficam de fora)
+  document.getElementById('aprovados').innerHTML = `<span style="background:none;box-shadow:none;padding-left:0">Aprovados no total</span>`
+    + aprovadosTotal(TAREFAS).map(c => `<span><b>${c.total}</b>${c.nome}</span>`).join('');
 }
 
 // tarefas não aprovadas com prazo vencido ou vencendo em até 2 dias, da mais urgente para a menos
