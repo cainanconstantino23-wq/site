@@ -199,6 +199,20 @@ svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .f-info label{display:grid;gap:4px;font-size:12px;font-weight:600;color:var(--ink-2)}
 .f-info textarea{min-height:90px}
 .f-info .acoes{justify-content:flex-end}
+/* voltaram da cliente: fora do contrato, em seção própria */
+.retornos{margin:0 0 10px;padding:10px 10px 6px;border-radius:var(--r-control);background:var(--warn-soft);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--warn) 30%,transparent)}
+.retornos h3{display:flex;align-items:center;gap:7px;margin:0 2px 6px;font-size:12.5px;font-weight:700;color:var(--ink)}
+.retornos h3 .n{margin-left:auto;font-weight:600;color:var(--ink-2)}
+.retornos .linha:not([aria-pressed=true]){background:var(--surface)}
+.retornos .dica{margin:0 2px 6px;font-size:12px}
+.selo-ret{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;border-radius:999px;padding:3px 10px;background:var(--warn-soft);color:var(--ink)}
+.ret-info{margin:14px 0 0;padding:12px 14px;border-radius:var(--r-control);background:var(--warn-soft);font-size:13px;display:grid;gap:6px}
+.ret-info p{margin:0}
+.ret-info .acoes{gap:8px}
+.aprovados{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.aprovados span{display:inline-flex;align-items:baseline;gap:6px;padding:4px 12px;border-radius:999px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);font-size:12.5px;color:var(--ink-2)}
+.aprovados b{font-family:var(--display);font-size:16px;color:var(--ink);font-variant-numeric:tabular-nums}
+.aprovados .ok b{color:var(--ok)}
 .abas{display:flex;gap:4px;margin:16px 0;padding:3px;border-radius:var(--r-control);background:var(--muted);width:fit-content}
 .abas button{border:0;background:none;padding:7px 14px;border-radius:.65rem;font-size:13px;font-weight:600;color:var(--ink-2)}
 .abas button[aria-selected=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgb(0 0 0 / .1)}
@@ -385,6 +399,7 @@ dialog::backdrop{background:rgb(29 28 26 / .35);backdrop-filter:blur(3px)}
     <div>
       <h1>Edição</h1>
       <p id="resumo">Tarefas do editor e revisão dos vídeos.</p>
+      <div class="aprovados" id="aprovados"></div>
     </div>
     <div class="acoes" id="acoes-topo"></div>
   </header>
@@ -454,6 +469,7 @@ let escolhendoMes = false; // lista "Escolher vídeos" do contrato aberta
 let mesContrato = null;    // 'AAAA-MM' vendo no contrato (null = mês atual)
 let editandoNome = false; // dono renomeando a casa da tarefa aberta
 let editandoInfo = false; // dono editando instruções e prazo da tarefa aberta
+let pedindoRetorno = false; // formulário "Cliente pediu alteração" aberto num vídeo aprovado
 
 // Links do Drive com a conta certa: com várias contas Google no navegador, o Drive usa a primeira
 // e o download dá 403. authuser força a conta que tem acesso às pastas.
@@ -537,8 +553,12 @@ function renderTopo() {
     ? `${VIS.length} ${VIS.length === 1 ? 'tarefa' : 'tarefas'} · ${para} para revisar`
     : 'Tarefas do editor e revisão dos vídeos.';
   document.getElementById('acoes-topo').innerHTML = EU.papel === 'dono'
-    ? `<a class="btn" href="painel.html">${ico('voltar')} Prospecção</a><button class="btn prim" type="button" data-act="nova">${ico('mais')} Nova tarefa</button>`
-    : `<span class="chip" style="background:var(--muted);color:var(--ink)">${esc(EU.nome)}</span><button class="btn" type="button" data-act="sair">${ico('sair')} Sair</button>`;
+    ? `<a class="btn" href="painel.html">${ico('voltar')} Prospecção</a><button class="btn" type="button" data-act="nova-retorno">${ico('reenviado')} Voltou da cliente</button><button class="btn prim" type="button" data-act="nova">${ico('mais')} Nova tarefa</button>`
+    : `<span class="chip" style="background:var(--muted);color:var(--ink)">${esc(EU.nome)}</span><button class="btn" type="button" data-act="nova-retorno">${ico('reenviado')} Voltou da cliente</button><button class="btn" type="button" data-act="sair">${ico('sair')} Sair</button>`;
+  // aprovados do contrato no mês da tela (os ajustes da cliente ficam de fora)
+  const mes = mesTela(), linhas = progressoContrato(TAREFAS, mes, hojeStr().slice(0, 7));
+  document.getElementById('aprovados').innerHTML = `<span style="background:none;box-shadow:none;padding-left:0">Aprovados em ${esc(nomeMes(mes).replace(/ de \d{4}$/, ''))}</span>`
+    + linhas.map(c => `<span class="${c.feitos >= c.meta ? 'ok' : ''}"><b>${c.feitos}</b>${c.nome} de ${c.meta}</span>`).join('');
 }
 
 // tarefas não aprovadas com prazo vencido ou vencendo em até 2 dias, da mais urgente para a menos
@@ -596,7 +616,7 @@ const nomeMes = mes => new Date(mes + '-15T12:00:00Z').toLocaleDateString('pt-BR
 // vídeos ainda não aprovados (de qualquer mês) para marcar no mês que está na tela
 function escolhaHtml(mes, atual) {
   const volta = mes === atual ? somarMes(atual, 1) : atual;
-  const lista = TAREFAS.filter(t => CONTRATO.some(c => c.tipo === t.tipo) && (t.status !== 'aprovado' || mesDoVideo(t, atual) === mes))
+  const lista = TAREFAS.filter(t => !t.retorno_cliente && CONTRATO.some(c => c.tipo === t.tipo) && (t.status !== 'aprovado' || mesDoVideo(t, atual) === mes))
     .sort((a, b) => chaveCasa(a) < chaveCasa(b) ? -1 : chaveCasa(a) > chaveCasa(b) ? 1 : a.id - b.id);
   return `<div class="escolha">
     <p>Marque os vídeos que contam em ${esc(nomeMes(mes))}. Desmarcado, o vídeo passa para ${esc(nomeMes(volta))}.</p>
@@ -608,8 +628,10 @@ function escolhaHtml(mes, atual) {
   </div>`;
 }
 
+// fora a seção "Voltaram da cliente": as etapas e os grupos mostram só o que está nela não aberto
+const doFluxo = () => visiveis().filter(t => !(t.retorno_cliente && t.status !== 'aprovado'));
 function renderEtapas() {
-  const VIS = visiveis();
+  const VIS = doFluxo();
   document.getElementById('etapas').innerHTML = ETAPAS.map((e, i) => {
     const n = VIS.filter(t => etapaT(t) === e.id).length;
     const on = abertas.size === 1 && abertas.has(e.id);
@@ -640,11 +662,20 @@ function linhaTarefa(t) {
   </button>`;
 }
 
+function retornosHtml() {
+  const lista = mesTela() === hojeStr().slice(0, 7) ? retornosAbertos(TAREFAS) : [];
+  if (!lista.length) return '';
+  return `<section class="retornos" aria-label="Voltaram da cliente">
+    <h3>${ico('reenviado')} Voltaram da cliente<span class="n">${lista.length}</span></h3>
+    <p class="dica">Alterações pedidas pela cliente. Não contam no contrato do mês.</p>
+    ${lista.map(linhaTarefa).join('')}
+  </section>`;
+}
 function renderFila() {
-  const VIS = visiveis();
-  document.getElementById('total').textContent = VIS.length;
-  document.getElementById('fila').innerHTML = VIS.length === 0
-    ? `<p class="carregando">${EU.papel === 'dono' ? 'Nenhuma tarefa ainda. Use “Nova tarefa”.' : 'Nenhuma tarefa por enquanto.'}</p>`
+  const VIS = doFluxo(), ret = retornosHtml();
+  document.getElementById('total').textContent = visiveis().length;
+  document.getElementById('fila').innerHTML = ret + (VIS.length === 0
+    ? (ret ? '' : `<p class="carregando">${EU.papel === 'dono' ? 'Nenhuma tarefa ainda. Use “Nova tarefa”.' : 'Nenhuma tarefa por enquanto.'}</p>`)
     : ETAPAS.map(e => {
       const itens = VIS.filter(t => etapaT(t) === e.id), aberto = abertas.has(e.id);
       if (e.id !== 'aprovado') itens.sort((a, b) => (a.prazo || '9999') < (b.prazo || '9999') ? -1 : (a.prazo || '9999') > (b.prazo || '9999') ? 1 : chaveCasa(a) < chaveCasa(b) ? -1 : chaveCasa(a) > chaveCasa(b) ? 1 : a.id - b.id);
@@ -656,7 +687,7 @@ function renderFila() {
           ${itens.length ? itens.map(linhaTarefa).join('') : '<p class="vazio-g">Nenhuma tarefa nesta etapa.</p>'}
         </div></div>
       </section>`;
-    }).join('');
+    }).join(''));
 }
 
 // ------------------------------------------------------------ detalhe
@@ -667,11 +698,11 @@ function renderDetalhe() {
   el.innerHTML = `
     <div class="det-topo">
       <div style="min-width:0;flex:1 1 260px">
-        <span class="selo" style="background:color-mix(in srgb, ${COR(etapa)} 14%, transparent);color:${COR(etapa)}"><span class="pt" style="background:${COR(etapa)}"></span>${nomeEtapa(etapa)}${t.versoes.length ? ' · V' + t.versoes.length : ''}</span>
+        <span class="selo" style="background:color-mix(in srgb, ${COR(etapa)} 14%, transparent);color:${COR(etapa)}"><span class="pt" style="background:${COR(etapa)}"></span>${nomeEtapa(etapa)}${t.versoes.length ? ' · V' + t.versoes.length : ''}</span>${t.retorno_cliente ? ` <span class="selo-ret">${ico('reenviado')} Voltou da cliente</span>` : ''}
         ${editandoNome && EU.papel === 'dono'
           ? `<form class="f-casa" id="f-casa"><input class="campo" id="i-casa" required maxlength="120" aria-label="Nome da casa" value="${esc(t.casa_nome || '')}"><button class="btn peq" type="button" data-act="cancelar-nome">Cancelar</button><button class="btn peq prim" type="submit">Salvar</button></form>`
           : `<div class="casa-nome"><h2>${esc(t.casa_nome)}</h2>${EU.papel === 'dono' ? `<button class="bt-lapis" type="button" data-act="editar-nome" aria-label="Editar nome da casa" title="Editar nome da casa">${ico('lapis')}</button>` : ''}</div>`}
-        <p class="meta">${seletorTipo(t)} · criada em ${diaMes(t.criada_em)}${CONTRATO.some(c => c.tipo === t.tipo) ? ` · conta em ${esc(nomeMes(mesDoVideo(t, hojeStr().slice(0, 7))))}` : ''}</p>
+        <p class="meta">${seletorTipo(t)} · criada em ${diaMes(t.criada_em)}${t.retorno_cliente ? ' · não conta no contrato' : CONTRATO.some(c => c.tipo === t.tipo) ? ` · conta em ${esc(nomeMes(mesDoVideo(t, hojeStr().slice(0, 7))))}` : ''}${EU.papel === 'dono' ? ` · <label class="chk" style="display:inline-flex"><input type="checkbox" id="retorno-tarefa" ${t.retorno_cliente ? 'checked' : ''}> Voltou da cliente</label>` : ''}</p>
         ${pr ? `<p class="det-prazo ${etapa === 'aprovado' ? '' : pr.atrasado ? 'atrasado' : pr.urgente ? 'urgente' : ''}">${ico(etapa !== 'aprovado' && (pr.atrasado || pr.urgente) ? 'alerta' : 'relogio')}Entrega: ${pr.data}${etapa === 'aprovado' ? '' : ` <small>· ${esc(pr.atrasado ? 'atrasada ' + (-pr.dias) + (pr.dias === -1 ? ' dia' : ' dias') : pr.texto)}</small>`}</p>` : ''}
       </div>
       <div class="acoes">
@@ -684,6 +715,7 @@ function renderDetalhe() {
       </div>
     </div>
     ${videosCasaHtml(t)}
+    ${retornoInfoHtml(t)}
     ${editandoInfo && EU.papel === 'dono' ? `<form class="f-info" id="f-info">
         <label>Instruções para o editor<textarea class="campo" id="i-instr" placeholder="Ex.: Reels de 30 s, abrir com o drone da piscina, música calma">${esc(t.instrucoes || '')}</textarea></label>
         <label style="max-width:220px">Prazo<input class="campo" type="date" id="i-prazo" value="${esc(t.prazo || '')}"></label>
@@ -694,6 +726,24 @@ function renderDetalhe() {
     </div>
     <div id="aba-corpo">${aba === 'video' ? abaVideo(t) : abaLinha(t)}</div>`;
   if (aba === 'video') depoisDoDetalhe();
+}
+
+// de onde veio o ajuste da cliente; num vídeo aprovado, o botão para registrar que a cliente pediu alteração
+function retornoInfoHtml(t) {
+  const origem = t.origem_id && TAREFAS.find(x => x.id === t.origem_id);
+  const filhos = TAREFAS.filter(x => x.origem_id === t.id);
+  const partes = [];
+  if (t.retorno_cliente) partes.push(`<p><b>A cliente pediu alteração neste vídeo.</b> ${t.entregue_em ? `Entregue em ${esc(nomeMes(t.entregue_em))}. ` : ''}Não conta no contrato.</p>
+    ${origem ? `<div class="acoes"><button class="btn peq" type="button" data-tarefa="${origem.id}">${ico('video')} Ver o vídeo original (${esc(rotuloVideo(origem, TAREFAS))})</button></div>` : ''}`);
+  if (filhos.length) partes.push(`<div class="acoes">${filhos.map(f => `<button class="btn peq" type="button" data-tarefa="${f.id}">${ico('reenviado')} Alteração da cliente · ${esc(nomeEtapa(etapaT(f)))}</button>`).join('')}</div>`);
+  if (t.status === 'aprovado') partes.push(pedindoRetorno
+    ? `<form class="f-info" id="f-retorno" style="margin:0;background:var(--surface)">
+        <label>O que a cliente pediu<textarea class="campo" id="r-pedido" required placeholder="Ex.: trocar a cena dos quartos por mais áreas externas"></textarea></label>
+        <label style="max-width:220px">Prazo da correção<input class="campo" type="date" id="r-prazo"></label>
+        <div class="acoes"><button class="btn peq" type="button" data-act="cancelar-retorno">Cancelar</button><button class="btn peq prim" type="submit">Mandar para correção</button></div>
+      </form>`
+    : `<div class="acoes"><button class="btn peq" type="button" data-act="pedir-retorno">${ico('reenviado')} Cliente pediu alteração</button></div>`);
+  return partes.length ? `<div class="ret-info">${partes.join('')}</div>` : '';
 }
 
 // Reels ou Pílula: o editor e o dono escolhem (decide em qual barra do contrato o vídeo conta)
@@ -955,7 +1005,7 @@ document.addEventListener('click', async e => {
   const t = tarefaSel(), d = el.dataset;
   if (d.etapa) { abertas.clear(); abertas.add(d.etapa); renderEtapas(); renderFila(); return; }
   if (d.grupo) { abertas.has(d.grupo) ? abertas.delete(d.grupo) : abertas.add(d.grupo); renderEtapas(); renderFila(); return; }
-  if (d.tarefa) { const alvo = TAREFAS.find(x => x.id === Number(d.tarefa)); if (alvo && !visiveis().includes(alvo)) { const a = hojeStr().slice(0, 7), m = mesDoVideo(alvo, a); mesContrato = m === a ? null : m; renderTopo(); renderContrato(); renderEtapas(); } if (alvo && !abertas.has(etapaT(alvo))) { abertas.add(etapaT(alvo)); renderEtapas(); } sel = Number(d.tarefa); editandoInfo = false; editandoNome = false; criandoVideo = false; versaoVista = null; rascunhoTempo = null; respondendo = null; buscaC = ''; filtroC = 'todos'; todasVersoes = false; renderFila(); renderDetalhe(); const nt = tarefaSel(); await assinaturas(nt); if (sel === nt.id) renderDetalhe(); return; }
+  if (d.tarefa) { const alvo = TAREFAS.find(x => x.id === Number(d.tarefa)); if (alvo && !visiveis().includes(alvo)) { const a = hojeStr().slice(0, 7), m = mesDoVideo(alvo, a); mesContrato = m === a ? null : m; renderTopo(); renderContrato(); renderEtapas(); } if (alvo && !abertas.has(etapaT(alvo))) { abertas.add(etapaT(alvo)); renderEtapas(); } sel = Number(d.tarefa); editandoInfo = false; editandoNome = false; criandoVideo = false; pedindoRetorno = false; versaoVista = null; rascunhoTempo = null; respondendo = null; buscaC = ''; filtroC = 'todos'; todasVersoes = false; renderFila(); renderDetalhe(); const nt = tarefaSel(); await assinaturas(nt); if (sel === nt.id) renderDetalhe(); return; }
   if (d.aba) { aba = d.aba; renderDetalhe(); return; }
   if (d.versao) { versaoVista = Number(d.versao); renderDetalhe(); return; }
   if (d.pular && d.v && Number(d.v) !== (versaoVista ?? t?.versoes.at(-1)?.numero)) { versaoVista = Number(d.v); todasVersoes = false; renderDetalhe(); if (modoRev) renderRevisao(); const q = document.getElementById('player'); if (q) q.addEventListener('loadedmetadata', () => { q.currentTime = Number(d.pular); }, { once: true }); return; }
@@ -967,6 +1017,9 @@ document.addEventListener('click', async e => {
     case 'sair': await SB.auth.signOut(); location.replace('painel.html'); return;
     case 'video-de-novo': delete players[t.id]; renderDetalhe(); if (modoRev) renderRevisao(); await assinaturas(t); if (sel === t.id) { renderDetalhe(); if (modoRev) renderRevisao(); } return;
     case 'nova': return abrirNovaTarefa();
+    case 'nova-retorno': return abrirNovaTarefa(true);
+    case 'pedir-retorno': pedindoRetorno = true; renderDetalhe(); document.getElementById('r-pedido')?.focus(); return;
+    case 'cancelar-retorno': pedindoRetorno = false; return renderDetalhe();
     case 'transf-min': painelMin = !painelMin; return renderEnvios();
     case 'transf-limpar':
       FEITAS.length = 0;
@@ -1042,6 +1095,16 @@ document.addEventListener('submit', async e => {
     if (error) { aviso('Não foi possível salvar. Tente de novo.', 'erro'); return; }
     editandoInfo = false;
     aviso('Instruções e prazo salvos.', 'ok');
+    return recarregar();
+  }
+  if (e.target.id === 'f-retorno') {
+    e.preventDefault();
+    const t = tarefaSel(); if (!t) return;
+    const pedido = document.getElementById('r-pedido').value.trim(); if (!pedido) return;
+    const { data, error } = await SB.rpc('retorno_de', { p_tarefa: t.id, p_pedido: pedido, p_prazo: document.getElementById('r-prazo').value || null });
+    if (error) { aviso('Não foi possível mandar para correção. Tente de novo.', 'erro'); return; }
+    pedindoRetorno = false; sel = data; versaoVista = null; aba = 'video'; mesContrato = null;
+    aviso('Alteração da cliente criada. Está em “Voltaram da cliente”.', 'ok');
     return recarregar();
   }
   if (e.target.id === 'f-coment') {
@@ -1356,6 +1419,13 @@ document.addEventListener('change', async e => {
     if (error) { aviso('Não foi possível mudar o mês. Tente de novo.', 'erro'); e.target.checked = !e.target.checked; return; }
     return recarregar();
   }
+  if (e.target.id === 'retorno-tarefa') {
+    const t = tarefaSel(); if (!t) return;
+    const { error } = await SB.from('tarefas').update({ retorno_cliente: e.target.checked }).eq('id', t.id);
+    if (error) { aviso('Não foi possível salvar. Tente de novo.', 'erro'); e.target.checked = !e.target.checked; return; }
+    aviso(e.target.checked ? 'Marcado como voltou da cliente: não conta mais no contrato.' : 'Voltou a contar no contrato.', 'ok');
+    return recarregar();
+  }
   if (e.target.id === 'tipo-tarefa') {
     const t = tarefaSel(); if (!t || e.target.value === t.tipo) return;
     return rpc('mudar_tipo', { p_tarefa: t.id, p_tipo: e.target.value }, `Agora é ${e.target.value}.`);
@@ -1378,9 +1448,26 @@ async function mudarEtapa(t, v) {
 }
 
 // ------------------------------------------------------------ nova tarefa
-async function abrirNovaTarefa() {
+let novaRetorno = false; // o diálogo está criando um "voltou da cliente"
+async function abrirNovaTarefa(retorno = false) {
+  novaRetorno = retorno;
   const dlg = document.getElementById('dlg-tarefa'), f = document.getElementById('f-tarefa');
-  f.innerHTML = `<h2>Nova tarefa</h2>
+  const tipos = EU.papel === 'dono' ? ['Reels', 'Pílula', 'Tour', 'Carrossel', 'Outro'] : ['Reels', 'Pílula'];
+  const a = hojeStr().slice(0, 7);
+  f.innerHTML = retorno ? `<h2>Voltou da cliente</h2>
+    <p class="dica" style="margin:0">Para um vídeo já entregue que a cliente devolveu para alteração. Não conta no contrato do mês. Se o vídeo foi aprovado aqui no sistema, use “Cliente pediu alteração” dentro dele.</p>
+    <label>Casa<input class="campo" id="busca-casa" placeholder="Buscar casa no Drive" autocomplete="off"></label>
+    <div class="lista-casas" id="lista-casas"><p class="carregando">Carregando as casas do Drive…</p></div>
+    <input type="hidden" id="casa-escolhida">
+    <div class="dois">
+      <label>Tipo<select class="campo" id="t-tipo">${tipos.map(x => `<option>${x}</option>`).join('')}</select></label>
+      <label>Entregue em<select class="campo" id="t-entregue"><option value="">Não sei</option>${Array.from({ length: 12 }, (_, n) => somarMes(a, -n)).map(m => `<option value="${m}">${esc(nomeMes(m))}</option>`).join('')}</select></label>
+    </div>
+    <label>Prazo da correção<input class="campo" type="date" id="t-prazo"></label>
+    <label>O que a cliente pediu<textarea class="campo" id="t-instr" required placeholder="Ex.: a pílula fica muito nos quartos; mostrar mais a área externa"></textarea></label>
+    <p class="dica" id="t-erro" role="alert" style="color:var(--danger)"></p>
+    <div class="acoes" style="justify-content:flex-end"><button class="btn" type="button" onclick="this.closest('dialog').close()">Cancelar</button><button class="btn prim" type="submit">Mandar para correção</button></div>`
+  : `<h2>Nova tarefa</h2>
     <label>Casa<input class="campo" id="busca-casa" placeholder="Buscar casa no Drive" autocomplete="off"></label>
     <div class="lista-casas" id="lista-casas"><p class="carregando">Carregando as casas do Drive…</p></div>
     <input type="hidden" id="casa-escolhida">
@@ -1431,6 +1518,17 @@ async function salvarTarefa() {
   const comDrive = !document.getElementById('lista-casas').hidden;
   const casa = escolhida ? JSON.parse(escolhida) : comDrive ? null : { id: null, nome: document.getElementById('busca-casa').value.trim() };
   if (!casa?.nome) { erro.textContent = comDrive ? 'Escolha a pasta da casa na lista.' : 'Escreva o nome da casa.'; return; }
+  if (novaRetorno) {
+    const pedido = document.getElementById('t-instr').value.trim();
+    if (!pedido) { erro.textContent = 'Escreva o que a cliente pediu.'; return; }
+    const { data, error } = await SB.rpc('criar_retorno', { p_casa_pasta_id: casa.id || '', p_casa_nome: casa.nome, p_tipo: document.getElementById('t-tipo').value,
+      p_pedido: pedido, p_prazo: document.getElementById('t-prazo').value || null, p_entregue_em: document.getElementById('t-entregue').value });
+    if (error) { erro.textContent = 'Não foi possível criar. Tente de novo.'; return; }
+    document.getElementById('dlg-tarefa').close();
+    mesContrato = null; sel = data; aba = 'video';
+    aviso('Criado em “Voltaram da cliente”. Não conta no contrato.', 'ok');
+    return recarregar();
+  }
   const { data, error } = await SB.from('tarefas').insert({
     casa_nome: casa.nome, casa_pasta_id: casa.id, tipo: document.getElementById('t-tipo').value,
     prazo: document.getElementById('t-prazo').value || null, mes_contrato: document.getElementById('t-mes').value, instrucoes: document.getElementById('t-instr').value.trim(),

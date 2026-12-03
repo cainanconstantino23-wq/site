@@ -272,3 +272,32 @@ test('tarefasDoMes: só as do mês; no atual, também as atrasadas de meses pass
   assert.deepEqual(ids('2026-12'), [4]);
   assert.deepEqual(ids('2026-10'), [1, 2]);
 });
+
+test('voltou da cliente: não conta no contrato', () => {
+  const tarefas = [
+    { tipo: 'Pílula', status: 'a_fazer', mes_contrato: '2026-12', retorno_cliente: true, eventos: [] },
+    { tipo: 'Pílula', status: 'aprovado', mes_contrato: '2026-12', retorno_cliente: true, eventos: [{ tipo: 'aprovada', criado_em: '2026-12-05T12:00:00Z' }] },
+    { tipo: 'Pílula', status: 'em_edicao', mes_contrato: '2026-12', eventos: [] },
+  ];
+  const dez = JSON.parse(JSON.stringify(ctx.progressoContrato(tarefas, '2026-12', '2026-12').map(x => [x.feitos, x.andamento])));
+  assert.deepEqual(dez, [[0, 0], [0, 1]]);
+});
+
+test('voltou da cliente: rótulo e numeração da casa', () => {
+  const v = (id, tipo, extra = {}) => ({ id, tipo, casa_nome: 'Casa 110', casa_pasta_id: 'pasta110abc', criada_em: '2026-11-0' + id, ...extra });
+  const todas = [v(1, 'Pílula'), v(2, 'Pílula'), v(3, 'Pílula', { retorno_cliente: true, origem_id: 1 }), v(4, 'Reels', { retorno_cliente: true })];
+  assert.equal(ctx.rotuloVideo(todas[1], todas), 'Pílula 2');
+  assert.equal(ctx.rotuloVideo(todas[2], todas), 'Pílula 1 · ajuste da cliente');
+  assert.equal(ctx.rotuloVideo(todas[3], todas), 'Reels · ajuste da cliente');
+});
+
+test('voltou da cliente: abertos, do prazo mais perto ao mais longe', () => {
+  const todas = [
+    { id: 1, retorno_cliente: true, status: 'a_fazer', prazo: '2026-12-10' },
+    { id: 2, retorno_cliente: true, status: 'aprovado', prazo: '2026-12-01' },
+    { id: 3, retorno_cliente: true, status: 'em_edicao', prazo: '2026-12-08' },
+    { id: 4, retorno_cliente: true, status: 'a_fazer', prazo: null },
+    { id: 5, status: 'a_fazer', prazo: '2026-12-02' },
+  ];
+  assert.deepEqual(Array.from(ctx.retornosAbertos(todas), x => x.id), [3, 1, 4]);
+});

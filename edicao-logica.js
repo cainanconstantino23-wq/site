@@ -270,7 +270,7 @@ function progressoContrato(tarefas, mes, mesAtual) {
   return CONTRATO.map(function (c) {
     var feitos = 0, andamento = 0;
     (tarefas || []).forEach(function (t) {
-      if (t.tipo !== c.tipo || mesDoVideo(t, mesAtual) !== mes) return;
+      if (t.retorno_cliente || t.tipo !== c.tipo || mesDoVideo(t, mesAtual) !== mes) return;
       if (t.status === 'aprovado') feitos++; else andamento++;
     });
     return { tipo: c.tipo, nome: c.nome, meta: c.meta, feitos: feitos, andamento: andamento, faltam: Math.max(0, c.meta - feitos) };
@@ -291,9 +291,20 @@ function videosDaCasa(t, tarefas) {
 
 /** "Reels", ou "Reels 2" quando a casa tem mais de um vídeo do mesmo tipo. */
 function rotuloVideo(t, tarefas) {
-  var mesmos = videosDaCasa(t, tarefas).filter(function (x) { return x.tipo === t.tipo; });
+  if (t.retorno_cliente) {
+    var origem = t.origem_id && (tarefas || []).find(function (x) { return x.id === t.origem_id; });
+    return (origem && !origem.retorno_cliente ? rotuloVideo(origem, tarefas) : t.tipo) + ' · ajuste da cliente';
+  }
+  // os ajustes da cliente não entram na numeração ("Pílula 1", "Pílula 2" são só os vídeos do contrato)
+  var mesmos = videosDaCasa(t, tarefas).filter(function (x) { return x.tipo === t.tipo && !x.retorno_cliente; });
   if (mesmos.length < 2) return t.tipo;
   return t.tipo + ' ' + (mesmos.findIndex(function (x) { return x.id === t.id; }) + 1);
+}
+
+/** Vídeos que voltaram da cliente para alteração e ainda não foram aprovados, do prazo mais perto ao mais longe. */
+function retornosAbertos(tarefas) {
+  return (tarefas || []).filter(function (t) { return t.retorno_cliente && t.status !== 'aprovado'; })
+    .sort(function (a, b) { var x = a.prazo || '9999', y = b.prazo || '9999'; return x < y ? -1 : x > y ? 1 : a.id - b.id; });
 }
 
 /** Tarefas que aparecem na tela quando o contrato mostra `mes`: as do mês; no mês atual,
