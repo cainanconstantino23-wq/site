@@ -315,12 +315,11 @@ function retornosAbertos(tarefas) {
     .sort(function (a, b) { var x = a.prazo || '9999', y = b.prazo || '9999'; return x < y ? -1 : x > y ? 1 : a.id - b.id; });
 }
 
-/** Tarefas que aparecem na tela quando o contrato mostra `mes`: as do mês; no mês atual,
- *  também as de meses passados ainda não aprovadas (atrasadas, para não sumirem). */
+/** Tarefas que aparecem na tela quando o contrato mostra `mes`: só as do mês do contrato
+ *  (uma tarefa enviada em novembro fica em novembro, mesmo sem aprovação). */
 function tarefasDoMes(tarefas, mes, mesAtual) {
   return (tarefas || []).filter(function (t) {
-    var m = mesDoVideo(t, mesAtual);
-    return m === mes || (mes === mesAtual && m < mesAtual && t.status !== 'aprovado');
+    return mesDoVideo(t, mesAtual) === mes;
   });
 }
 
