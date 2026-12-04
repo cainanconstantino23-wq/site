@@ -675,8 +675,20 @@ function retornosHtml() {
     ${lista.map(linhaTarefa).join('')}
   </section>`;
 }
+// aviso no mês atual: o que ficou pendente de meses passados (conta no mês dele, não neste)
+function pendentesHtml() {
+  const atual = hojeStr().slice(0, 7);
+  const lista = mesTela() === atual ? pendentesAnteriores(TAREFAS, atual) : [];
+  if (!lista.length) return '';
+  const meses = [...new Set(lista.map(t => nomeMes(mesDoVideo(t, atual)).replace(/ de \d{4}$/, '')))];
+  return `<section class="retornos" aria-label="Pendentes de meses passados">
+    <h3>${ico('alerta')} Pendentes de ${esc(meses.join(' e '))}<span class="n">${lista.length}</span></h3>
+    <p class="dica">Só aviso: contam no mês delas, não em ${esc(nomeMes(atual).replace(/ de \d{4}$/, ''))}. Clique para abrir no mês da tarefa.</p>
+    ${lista.map(linhaTarefa).join('')}
+  </section>`;
+}
 function renderFila() {
-  const VIS = doFluxo(), ret = retornosHtml();
+  const VIS = doFluxo(), ret = pendentesHtml() + retornosHtml();
   document.getElementById('total').textContent = visiveis().length;
   document.getElementById('fila').innerHTML = ret + (VIS.length === 0
     ? (ret ? '' : `<p class="carregando">${EU.papel === 'dono' ? 'Nenhuma tarefa ainda. Use “Nova tarefa”.' : 'Nenhuma tarefa por enquanto.'}</p>`)

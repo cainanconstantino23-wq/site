@@ -323,6 +323,17 @@ function tarefasDoMes(tarefas, mes, mesAtual) {
   });
 }
 
+/** Aviso no mês atual: tarefas de meses passados ainda não aprovadas (não contam no mês atual).
+ *  Os ajustes da cliente ficam de fora: já têm a seção deles. */
+function pendentesAnteriores(tarefas, mesAtual) {
+  return (tarefas || []).filter(function (t) {
+    return !t.retorno_cliente && t.status !== 'aprovado' && mesDoVideo(t, mesAtual) < mesAtual;
+  }).sort(function (a, b) {
+    var x = mesDoVideo(a, mesAtual), y = mesDoVideo(b, mesAtual);
+    return x < y ? -1 : x > y ? 1 : chaveCasa(a) < chaveCasa(b) ? -1 : chaveCasa(a) > chaveCasa(b) ? 1 : a.id - b.id;
+  });
+}
+
 /** Lê o que foi copiado no BH ("Copiar para a Edição"): a última linha "#edicao-daime {json}".
  *  Devolve { casa, pedido, video, nome } ou null se o texto não veio do BH. */
 function lerCopiaBH(texto) {

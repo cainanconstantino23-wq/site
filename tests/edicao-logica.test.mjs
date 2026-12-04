@@ -273,6 +273,13 @@ test('tarefasDoMes: só as do mês do contrato, sem puxar as atrasadas para o m�
   assert.deepEqual(ids('2026-10'), [1, 2]);
 });
 
+test('pendentesAnteriores: não aprovadas de meses passados, sem os ajustes da cliente', () => {
+  const t = (id, mes, status, retorno) => ({ id, mes_contrato: mes, status, retorno_cliente: !!retorno, casa_nome: 'c' + id, eventos: [] });
+  const todas = [t(1, '2026-10', 'aprovado'), t(2, '2026-11', 'em_edicao'), t(3, '2026-10', 'a_fazer'), t(4, '2026-12', 'a_fazer'), t(5, '2026-11', 'ajustes', true)];
+  assert.deepEqual(Array.from(ctx.pendentesAnteriores(todas, '2026-12'), x => x.id), [3, 2]);
+  assert.deepEqual(Array.from(ctx.pendentesAnteriores(todas, '2026-10'), x => x.id), []);
+});
+
 test('voltou da cliente: não conta no contrato', () => {
   const tarefas = [
     { tipo: 'Pílula', status: 'a_fazer', mes_contrato: '2026-12', retorno_cliente: true, eventos: [] },
