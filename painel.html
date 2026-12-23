@@ -631,7 +631,7 @@ var GANHO_INCORPORADORA = [
 
 var MODELOS = {
   villas: { nome: 'Casas e villas de temporada', link: 'imoveis',
-    assuntos: ['Os filmes de casas que fiz em Trancoso', 'Casas de Trancoso em vídeo'],
+    assuntos: ['vídeo das casas', '{{Empresa}} em vídeo'],
     faz: 'casas de temporada aqui em Trancoso', deles: 'as casas de vocês',
     porque: ['Escrevo para vocês porque, em casa de temporada, o hóspede decide pelo que vê antes de reservar.',
              'Escrevo porque quem aluga casa em Trancoso quase sempre está longe e precisa sentir a casa antes de fechar.'],
@@ -644,7 +644,7 @@ var MODELOS = {
     vitrine: 'Reuni nesta página os imóveis que filmei na região:',
     curto: 'as casas que filmei na região', parecido: 'o filme de uma casa parecida com as de vocês' },
   pousadas: { nome: 'Pousadas e hotéis', link: 'trabalhos',
-    assuntos: ['{{Empresa}}: um filme para a temporada', '{{Empresa}} em vídeo'],
+    assuntos: ['vídeo da pousada', '{{Empresa}} em vídeo'],
     faz: 'pousadas e hotéis aqui em Trancoso e região', deles: 'a pousada de vocês',
     porque: ['Escrevo para vocês porque o hóspede escolhe onde ficar pelo que vê no Instagram e no site, antes de qualquer conversa.',
              'Escrevo porque, na hora de escolher pousada, o hóspede compara tudo pelo celular, e quem se mostra melhor sai na frente.'],
@@ -657,7 +657,7 @@ var MODELOS = {
     vitrine: 'Os filmes mais recentes estão nesta página:',
     curto: 'meus trabalhos mais recentes', parecido: 'um filme de hospedagem como referência' },
   imoveis: { nome: 'Imobiliárias e incorporadoras', link: 'imoveis',
-    assuntos: ['Os imóveis que filmei em Trancoso', 'Imóveis de Trancoso em vídeo'],
+    assuntos: ['imóveis em vídeo', '{{Empresa}} em vídeo'],
     faz: 'imóveis aqui em Trancoso e região', deles: 'os imóveis de vocês',
     porque: ['Escrevo para vocês porque boa parte de quem compra imóvel em Trancoso mora longe e decide a primeira visita pelo vídeo.',
              'Escrevo porque o comprador de fora quer entender o imóvel e o entorno antes de pegar um avião.'],
@@ -670,7 +670,7 @@ var MODELOS = {
     vitrine: 'Reuni nesta página os imóveis que filmei na região:',
     curto: 'os imóveis que filmei na região', parecido: 'o tour de um imóvel parecido com os de vocês' },
   eventos: { nome: 'Casamentos e eventos', link: 'trabalhos',
-    assuntos: ['Filmes de eventos em Trancoso', 'Eventos de Trancoso em vídeo'],
+    assuntos: ['filme dos eventos', '{{Empresa}} em vídeo'],
     faz: 'casamentos e eventos aqui em Trancoso', deles: 'os eventos de vocês',
     porque: ['Escrevo para vocês porque um evento bem filmado continua trabalhando depois que acaba: vira a divulgação do próximo.',
              'Escrevo porque quem contrata um evento em Trancoso quer ver antes como ele fica, e o vídeo mostra isso melhor do que qualquer foto.'],
@@ -683,7 +683,7 @@ var MODELOS = {
     vitrine: 'Os filmes mais recentes, incluindo eventos aqui na região, estão nesta página:',
     curto: 'os filmes de eventos que fiz na região', parecido: 'um filme de evento como referência' },
   gastro: { nome: 'Restaurantes e beach clubs', link: 'trabalhos',
-    assuntos: ['{{Empresa}}: um filme para as redes', '{{Empresa}} em vídeo'],
+    assuntos: ['vídeo para as redes', '{{Empresa}} em vídeo'],
     faz: 'restaurantes e beach clubs aqui de Trancoso', deles: 'o lugar de vocês',
     porque: ['Escrevo para vocês porque, na temporada, muita gente escolhe onde comer e passar o dia pelo que vê no Instagram.',
              'Escrevo porque o clima de um lugar à beira-mar aparece muito melhor em vídeo do que em foto.'],
@@ -696,7 +696,7 @@ var MODELOS = {
     vitrine: 'Os filmes mais recentes, de marcas e eventos aqui da região, estão nesta página:',
     curto: 'meus trabalhos mais recentes', parecido: 'um vídeo curto como referência' },
   obras: { nome: 'Arquitetura e construção', link: 'trabalhos',
-    assuntos: ['O filme que fiz para um escritório de arquitetura', 'Obras prontas, vistas do alto'],
+    assuntos: ['obras prontas em vídeo', 'projetos vistos do alto'],
     faz: 'arquitetura e casas prontas aqui na região', deles: 'os projetos de vocês',
     porque: ['Escrevo para vocês porque um projeto bem filmado depois de pronto vira o melhor portfólio para o próximo cliente.',
              'Escrevo porque a obra entregue merece ser vista como ela vive no terreno, e isso só o vídeo mostra.'],
@@ -709,7 +709,7 @@ var MODELOS = {
     vitrine: 'Nesta página estão os filmes mais recentes, entre eles o institucional de um escritório de arquitetura aqui da região:',
     curto: 'meus trabalhos mais recentes', parecido: 'o filme institucional completo como referência' },
   passeios: { nome: 'Passeios e experiências', link: 'trabalhos',
-    assuntos: ['{{Empresa}}: um filme da experiência', '{{Empresa}} em vídeo'],
+    assuntos: ['vídeo dos passeios', '{{Empresa}} em vídeo'],
     faz: 'passeios e experiências aqui na região', deles: 'os passeios de vocês',
     porque: ['Escrevo para vocês porque experiência se vende pelo que a pessoa sente, e isso aparece melhor em vídeo do que em foto.',
              'Escrevo porque quem planeja a viagem escolhe os passeios pelo que vê antes de chegar.'],
@@ -738,6 +738,13 @@ function tipoDoSegmento_(segmento) {
 function nomeCurto_(empresa) { return String(empresa || '').replace(/\s*\(.*?\)\s*/g, ' ').trim(); }
 function maiuscula_(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
 function minuscula_(t) { return t.charAt(0).toLowerCase() + t.slice(1); }
+/** Alta temporada em Trancoso: dezembro a março. Nela, o convite mira a próxima temporada. */
+function temporada_(d) {
+  var mes = d.getMonth();
+  return (mes === 11 || mes <= 2)
+    ? { assunto: 'para a próxima temporada', pergunta: 'Faz sentido pensar nisso para a próxima temporada?' }
+    : { assunto: 'antes da alta temporada', pergunta: 'Faz sentido para vocês ainda antes da alta temporada?' };
+}
 
 var SEM_MEDO = 'Sem medo da rejeição', FANATICA = 'Prospecção Fanática', CONCER = 'Vendas não ocorrem por acaso';
 
@@ -756,36 +763,44 @@ function abordagens_(lead, etapa, canal, p) {
   var oi = function () { return p(['Oi! Aqui é o Cainan, da Daime Filmes.', 'Oi, tudo bem? Sou o Cainan, da Daime Filmes.', 'Olá! Cainan aqui, da Daime Filmes.']); };
   var A = function (nome, livro, assunto, texto) { return { nome: nome, livro: livro, assunto: assunto, texto: texto }; };
 
+  // Com frase personalizada, ela já diz o que falta e por que importa: a frase de ganho sai para não repetir a ideia.
+  var temp = temporada_(new Date());
+  // WhatsApp: número desconhecido mandando link é o que mais gera denúncia de spam. Primeiro pede licença,
+  // o link vai só depois que a pessoa responder. No Instagram o link continua na mensagem.
+  var wa = canal === 'wa';
+  var SAIDA = 'Se não fizer sentido, é só me avisar que não mando mais.';
+  var pedeLink = function () { return p(['Posso te mandar o link com os filmes?', 'Quer que eu te mande o link para ver?']); };
+
   if (canal === 'email' && etapa === 0) return [
     A('Porquê e benefício', FANATICA, ass(m.assuntos[0]),
-      saud() + '\n\n' + quem() + ' ' + p(['Vocês não me conhecem, então vou direto ao ponto.', 'Sei que é estranho receber e-mail de quem vocês não conhecem, então serei breve.']) + '\n\n' +
-      porque + '\n\n' + p(ganhos) + ' ' + m.vitrine + '\n\n' + link + '\n\n' +
+      saud() + '\n\n' + quem() + '\n\n' +
+      porque + '\n\n' + (frase ? '' : p(ganhos) + ' ') + m.vitrine + '\n\n' + link + '\n\n' +
       p(['Vocês conseguem dar uma olhada esta semana? Se fizer sentido, me respondam aqui e eu conto como seria para vocês.',
          'Dá uma olhada e me digam: algo assim faria sentido para vocês?']) + sign + '\n\n' + RODAPE),
-    A('Franqueza total', SEM_MEDO, 'Daime Filmes, produtora de Trancoso',
-      saud() + '\n\n' + 'Vou ser direto: sou o Cainan, tenho uma produtora aqui em Trancoso, a Daime Filmes, e queria mostrar meu trabalho para vocês. Não estou vendendo nada neste e-mail.' +
+    A('Franqueza total', SEM_MEDO, 'produtora aqui de Trancoso',
+      saud() + '\n\n' + 'Vou ser direto: sou o Cainan, da Daime Filmes, produtora aqui de Trancoso, e queria mostrar meu trabalho para vocês. Não estou vendendo nada neste e-mail.' +
       (frase ? '\n\n' + frase : '') + '\n\n' + 'Filmo ' + m.faz + '. ' + m.vitrine + '\n\n' + link + '\n\n' +
-      'Se gostarem, me respondam. Se não fizer sentido, também é só me dizer, sem problema nenhum.' + sign),
-    A('Despertar curiosidade', SEM_MEDO + ' / ' + FANATICA, ass(p(['Uma imagem para {{Empresa}}', '{{Empresa}}, do alto'])),
-      saud() + '\n\n' + m.imagem + '\n\n' + p(['É esse tipo de imagem que eu faço.', 'É isso que eu filmo.']) + ' Sou o Cainan, da Daime Filmes, e filmo ' + m.faz + '.' +
+      'Se gostarem, me respondam. Se não fizer sentido, é só me dizer.' + sign),
+    A('Despertar curiosidade', SEM_MEDO + ' / ' + FANATICA, ass(p(['uma imagem para vocês', '{{Empresa}}, do alto'])),
+      saud() + '\n\n' + m.imagem + '\n\n' + p(['É esse tipo de imagem que eu faço.', 'É isso que eu filmo.']) + ' Sou o Cainan, da Daime Filmes, aqui de Trancoso.' +
       (frase ? ' ' + frase : '') + '\n\n' + 'Alguns filmes estão aqui:\n\n' + link + '\n\n' +
       'Se bater a curiosidade de ver como ficaria com ' + m.deles + ', me respondam que eu conto.' + sign + '\n\n' + RODAPE),
-    A('Pedido pequeno', SEM_MEDO + ' / ' + FANATICA, 'Um minuto, um filme',
+    A('Pedido pequeno', SEM_MEDO + ' / ' + FANATICA, 'um minuto, um filme',
       saud() + '\n\n' + 'Sou o Cainan, da Daime Filmes, aqui de Trancoso, e tenho um pedido pequeno: um minuto para verem um filme.' + '\n\n' +
       'Não vou pedir reunião nem orçamento. ' + porque + '\n\n' + link + '\n\n' +
       'Se depois desse minuto fizer sentido conversar, é só responder. Se não, tudo certo.' + sign),
-    A('Pergunta para abrir conversa', CONCER, ass('Uma pergunta para {{Empresa}}'),
+    A('Pergunta para abrir conversa', CONCER, 'pergunta rápida',
       saud() + '\n\n' + quem() + ' Queria fazer uma pergunta rápida.' + '\n\n' + m.pergunta + '\n\n' +
-      (frase ? frase + ' ' : '') + 'Pergunto porque é exatamente aí que o vídeo ajuda. ' + p(ganhos) + '\n\n' +
+      (frase || 'Pergunto porque é exatamente aí que o vídeo ajuda. ' + p(ganhos)) + '\n\n' +
       'Se quiserem ver como fica, os filmes estão aqui:\n\n' + link + '\n\n' +
-      'Mas fico curioso pela resposta, mesmo que vídeo não seja prioridade agora.' + sign),
-    A('Mostrar que conhece o mercado', CONCER + ' / ' + FANATICA, 'Antes da alta temporada',
-      saud() + '\n\n' + m.mercado + '\n\n' + quem() + ' ' + p(ganhos) + (frase ? '\n\n' + frase : '') + '\n\n' +
-      m.vitrine + '\n\n' + link + '\n\n' + 'Faz sentido para vocês ainda nesta temporada?' + sign + '\n\n' + RODAPE),
-    A('Quebrar a expectativa', FANATICA + ' / ' + SEM_MEDO, 'Talvez não seja agora',
+      'Mas fico curioso pela resposta, mesmo que vídeo não seja prioridade agora.' + sign + '\n\n' + RODAPE),
+    A('Mostrar que conhece o mercado', CONCER + ' / ' + FANATICA, temp.assunto,
+      saud() + '\n\n' + m.mercado + '\n\n' + quem() + ' ' + (frase || p(ganhos)) + '\n\n' +
+      m.vitrine + '\n\n' + link + '\n\n' + temp.pergunta + sign + '\n\n' + RODAPE),
+    A('Quebrar a expectativa', FANATICA + ' / ' + SEM_MEDO, 'talvez não seja agora',
       saud() + '\n\n' + 'Não sei se vídeo é prioridade para vocês agora, e pode ser que não seja. Mesmo assim, queria deixar meu trabalho com vocês.' + '\n\n' +
       quem() + ' ' + porque + '\n\n' + link + '\n\n' +
-      'Se um dia fizer sentido, sabem onde me encontrar. E se fizer sentido agora, melhor ainda: é só responder.' + sign)
+      'Se fizer sentido agora, é só responder.' + sign + '\n\n' + RODAPE)
   ];
 
   if (canal === 'email' && etapa === 1) { var re = 'Re: ' + ass(m.assuntos[0]); return [
@@ -796,12 +811,14 @@ function abordagens_(lead, etapa, canal, p) {
     A('Dar uma dica de presente', FANATICA + ' / ' + CONCER, re,
       'Olá! Volto com uma ideia que talvez sirva mesmo que vocês nunca trabalhem comigo: ' + m.dica + '\n\n' +
       'Se quiserem ver como eu faço isso, os filmes continuam aqui:\n\n' + link + sign),
-    A('Leveza e bom humor', SEM_MEDO, re,
-      'Oi! Sei que e-mail de quem a gente não conhece costuma ir para o fim da fila, então volto rapidinho.\n\n' +
-      'Só queria saber se conseguiram ver ' + m.curto + ':\n\n' + link + '\n\n' + 'Um sim, um não ou um "agora não" já me ajudam muito.' + sign),
-    A('Oferecer para tirar dúvidas', CONCER, re,
-      'Olá! Retomo a mensagem abaixo com uma pergunta só: ficou alguma dúvida que eu possa responder?\n\n' +
-      'Às vezes o que trava é não saber como funciona, e eu explico em duas linhas. Os filmes continuam aqui:\n\n' + link + sign)
+    A('Pergunta de uma palavra', SEM_MEDO, re,
+      'Olá! Uma pergunta só, que dá para responder em uma palavra: vídeo ficou para outro momento, ou foi a semana que ficou corrida por aí?\n\n' +
+      'Se foi a semana, os filmes continuam aqui:\n\n' + link + sign),
+    A('Mostrar como funciona', CONCER, re,
+      'Olá! Volto com o que não contei no primeiro e-mail: como eu trabalho, em três linhas.\n\n' +
+      'Primeiro visito o lugar para ver a luz e o que vale mostrar. Depois escrevo o roteiro e filmo em 4K, com drone. ' +
+      'Por fim entrego o filme, os vídeos verticais e as fotos prontos para o site, o Instagram e os anúncios.\n\n' +
+      'O resultado está aqui:\n\n' + link + sign)
   ]; }
 
   if (canal === 'email') { var re2 = 'Re: ' + ass(m.assuntos[0]); return [
@@ -827,37 +844,43 @@ function abordagens_(lead, etapa, canal, p) {
   // WhatsApp (e Instagram, que usa o mesmo texto em um parágrafo só): nome e empresa na primeira linha, frases curtas, sem emoji.
   if (etapa === 0) return [
     A('Porquê e benefício', FANATICA, '',
-      oi() + ' Filmo ' + m.faz + '. ' + porque + '\n\n' + maiuscula_(m.curto) + ' estão aqui:\n' + link + '\n\n' +
-      p(['Se fizer sentido para vocês, me responde aqui que a gente conversa.', 'Consegue dar uma olhada? Se não for o momento, tudo bem, é só me avisar.'])),
+      oi() + ' Filmo ' + m.faz + '. ' + porque + '\n\n' +
+      (wa ? pedeLink() : maiuscula_(m.curto) + ' estão aqui:\n' + link) + '\n\n' + SAIDA),
     A('Franqueza total', SEM_MEDO, '',
-      oi() + ' Vou ser direto: queria só mostrar meu trabalho para vocês, sem vender nada agora.' + (frase ? ' ' + frase : '') + '\n\n' + link + '\n\n' +
-      'Se não fizer sentido, é só me dizer.'),
+      oi() + ' Vou ser direto: queria só mostrar meu trabalho para vocês, sem vender nada agora.' + (frase ? ' ' + frase : '') + '\n\n' +
+      (wa ? pedeLink() : link) + '\n\n' + SAIDA),
     A('Despertar curiosidade', SEM_MEDO + ' / ' + FANATICA, '',
-      oi() + ' ' + m.imagem + ' É isso que eu filmo, aqui em Trancoso.\n\n' + link + '\n\n' + 'Quer ver como ficaria com ' + m.deles + '?'),
+      oi() + ' ' + m.imagem + ' É isso que eu filmo, aqui em Trancoso.\n\n' +
+      (wa ? 'Quer que eu te mande alguns filmes para ver como ficaria com ' + m.deles + '?'
+          : link + '\n\n' + 'Quer ver como ficaria com ' + m.deles + '?') + '\n\n' + SAIDA),
     A('Pedido pequeno', SEM_MEDO + ' / ' + FANATICA, '',
-      oi() + ' Tenho um pedido pequeno: um minuto para verem um filme. Não é reunião nem orçamento.\n\n' + link + '\n\n' +
-      'Se fizer sentido depois, a gente conversa.'),
+      oi() + ' Tenho um pedido pequeno: um minuto para verem um filme. Não é reunião nem orçamento.\n\n' +
+      (wa ? pedeLink() : link + '\n\n' + 'Se fizer sentido depois, a gente conversa.') + '\n\n' + SAIDA),
     A('Pergunta para abrir conversa', CONCER, '',
       oi() + ' Filmo ' + m.faz + '. Uma pergunta rápida: ' + minuscula_(m.pergunta) + '\n\n' +
-      'Pergunto porque é aí que o vídeo ajuda. Meus filmes estão aqui:\n' + link)
+      'Pergunto porque é aí que o vídeo ajuda.' + (wa ? '' : ' Meus filmes estão aqui:\n' + link) + '\n\n' + SAIDA)
   ];
+  // Lembretes: no WhatsApp a pessoa ainda não respondeu, então continua sem link.
   if (etapa === 1) return [
     A('Recuar para um pedido menor', SEM_MEDO, '',
       'Oi, é o Cainan, da Daime Filmes, de novo. Se for mais prático, te mando por aqui só ' + m.parecido + ', sem precisar abrir o site. Pode ser?'),
     A('Dar uma dica de presente', FANATICA + ' / ' + CONCER, '',
-      'Oi, é o Cainan, da Daime Filmes. Uma ideia que talvez sirva mesmo sem mim: ' + m.dica + ' Se quiserem ver como eu faço: ' + link),
-    A('Oferecer para tirar dúvidas', CONCER, '',
-      'Oi, tudo bem? Cainan, da Daime Filmes. Ficou alguma dúvida sobre os filmes? Explico em duas linhas. ' + link)
+      'Oi, é o Cainan, da Daime Filmes. Uma ideia que talvez sirva mesmo sem mim: ' + m.dica +
+      (wa ? ' Se quiserem ver como eu faço, te mando alguns filmes.' : ' Se quiserem ver como eu faço: ' + link)),
+    A('Pergunta de uma palavra', SEM_MEDO, '',
+      'Oi, é o Cainan, da Daime Filmes. Uma pergunta só: vídeo ficou para outro momento, ou foi a semana que ficou corrida por aí?')
   ];
   return [
     A('Pedir indicação de outra pessoa', SEM_MEDO, '',
-      'Oi, Cainan da Daime Filmes. Última mensagem, prometo. Se for outra pessoa que cuida de vídeo aí, me indica? ' + maiuscula_(m.curto) + ' continuam em ' + link),
+      'Oi, Cainan da Daime Filmes. Última mensagem, prometo. Se for outra pessoa que cuida de vídeo aí, me indica?' +
+      (wa ? '' : ' ' + maiuscula_(m.curto) + ' continuam em ' + link)),
     A('Perguntar a melhor época', CONCER, '',
       'Oi! Cainan, da Daime Filmes. Fecho por aqui para não incomodar. Se não for o momento, me diz qual época faz mais sentido que eu volto a falar só então.'),
     A('Perguntar o porquê, com leveza', SEM_MEDO, '',
       'Oi, Cainan da Daime Filmes. Última mensagem. É mais questão de momento, ou vídeo não é algo de que vocês precisam? Qualquer resposta me ajuda a não incomodar à toa.'),
     A('Deixar a porta aberta', SEM_MEDO + ' / ' + CONCER, '',
-      'Oi! Cainan, da Daime Filmes. Obrigado pela atenção até aqui. Se um dia pensarem em vídeo para ' + m.deles + ', é só me chamar. ' + link)
+      'Oi! Cainan, da Daime Filmes. Obrigado pela atenção até aqui. Se um dia pensarem em vídeo para ' + m.deles + ', é só me chamar.' +
+      (wa ? '' : ' ' + link))
   ];
 }
 
