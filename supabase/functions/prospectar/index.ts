@@ -6,6 +6,8 @@
 // Chamadas:
 //   { area, cidade, quantidade, obs }   → nova busca (responde em ~15 s com as empresas gravadas)
 //   { analisar: [ids de achados] }      → uso interno: um lote de análise do Claude
+//   { auto: true } + cabeçalho x-robo   → busca diária (pg_cron): pega a combinação de `buscas_auto`
+//                                         buscada há mais tempo. A chave fica em `robo_config`.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.45.4";
 import Anthropic from "npm:@anthropic-ai/sdk@1.12.0";
@@ -19,7 +21,7 @@ const CORS = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
-// O que procurar no Google para cada área do painel.
+// O que procurar no Google quando a busca vem do painel. A busca diária usa as consultas de `buscas_auto`.
 const BUSCA_GOOGLE: Record<string, string> = {
   villas: "casas de temporada de luxo administradora de villas",
   pousadas: "pousada boutique",
@@ -28,15 +30,19 @@ const BUSCA_GOOGLE: Record<string, string> = {
   gastro: "restaurante",
   obras: "escritório de arquitetura",
   passeios: "passeio de lancha",
+  marcas: "loja",
+  saude: "clínica",
 };
 const SEGMENTO: Record<string, string> = {
   villas: "Administradoras de villas e casas de temporada de luxo",
-  pousadas: "Pousadas e hotéis boutique",
-  imoveis: "Imobiliárias e corretores de alto padrão",
+  pousadas: "Pousadas, hotéis e resorts",
+  imoveis: "Imobiliárias, construtoras e incorporadoras",
   eventos: "Assessorias de casamento, espaços e fornecedores de eventos",
-  gastro: "Restaurantes e beach clubs",
-  obras: "Construtoras, arquitetos e escritórios de interiores",
-  passeios: "Passeios, lanchas, experiências",
+  gastro: "Restaurantes, beach clubs, bares e cafés",
+  obras: "Arquitetos, escritórios de interiores e marcenarias",
+  passeios: "Passeios, lanchas, agências de receptivo, escolas de surf e mergulho",
+  marcas: "Comércio e marcas locais: lojas, academias, escolas, faculdades, concessionárias, energia solar, salões, supermercados",
+  saude: "Clínicas e consultórios: médicas, odontológicas, de estética, fisioterapia, pilates e veterinárias",
 };
 const LOTE = 4; // empresas por chamada ao Claude (cada lote roda numa chamada separada da função)
 
@@ -45,12 +51,21 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ erro: "Use POST." }, 405);
 
   const auth = req.headers.get("Authorization") || "";
-  const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
-    global: { headers: { Authorization: auth } },
-    auth: { persistSession: false },
-  });
-  const { data: dono } = await sb.rpc("eh_dono");
-  if (!dono) return json({ erro: "Entre no painel com a sua conta." }, 403);
+  const robo = req.headers.get("x-robo") || "";
+  let sb: SupabaseClient;
+  if (robo) {
+    // Chamada do agendador: confere a chave secreta e usa o acesso do servidor.
+    sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+    const { data: cfg } = await sb.from("robo_config").select("segredo").eq("id", 1).single();
+    if (!cfg?.segredo || !iguais(cfg.segredo, robo)) return json({ erro: "Não autorizado." }, 403);
+  } else {
+    sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+      global: { headers: { Authorization: auth } },
+      auth: { persistSession: false },
+    });
+    const { data: dono } = await sb.rpc("eh_dono");
+    if (!dono) return json({ erro: "Entre no painel com a sua conta." }, 403);
+  }
 
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return json({ erro: "Pedido inválido." }, 400); }
@@ -62,26 +77,70 @@ Deno.serve(async (req) => {
   }
 
   try {
-    return json(await novaBusca(sb, req, auth, body));
+    if (body.auto) {
+      if (!robo) return json({ erro: "Só o agendador faz a busca automática." }, 403);
+      return json(await buscaAutomatica(sb, req, auth, robo));
+    }
+    return json(await novaBusca(sb, req, auth, robo, body));
   } catch (e) {
     console.error("novaBusca", e);
     return json({ erro: e instanceof Error ? e.message : String(e) }, 500);
   }
 });
 
+function iguais(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
+// ------------------------------------------------------------ busca diária
+// O pg_cron chama esta função algumas vezes por manhã. Cada chamada faz no máximo uma busca,
+// até o limite do dia em `robo_config`, sempre na combinação (consulta × cidade) mais antiga.
+async function buscaAutomatica(sb: SupabaseClient, req: Request, auth: string, robo: string) {
+  const { data: cfg } = await sb.from("robo_config").select("ativo, buscas_por_dia, quantidade").eq("id", 1).single();
+  if (!cfg?.ativo) return { pulou: "robô desligado" };
+  if (!Deno.env.get("GOOGLE_MAPS_KEY")) return { pulou: "falta a chave do Google (GOOGLE_MAPS_KEY)" };
+  const desde = new Date(Date.now() - 20 * 3600_000).toISOString();
+  const { count } = await sb.from("buscas").select("id", { count: "exact", head: true }).eq("auto", true).gte("criado", desde);
+  if ((count || 0) >= cfg.buscas_por_dia) return { pulou: "limite do dia" };
+
+  const { data: combo } = await sb.from("buscas_auto").select("*").eq("ativo", true)
+    .order("ultima", { ascending: true, nullsFirst: true }).order("ordem").limit(1).single();
+  if (!combo) return { pulou: "nenhuma combinação ativa" };
+  await sb.from("buscas_auto").update({ ultima: new Date().toISOString() }).eq("id", combo.id);
+
+  let r;
+  try {
+    r = await novaBusca(sb, req, auth, robo, {
+      area: combo.area, cidade: combo.cidade, quantidade: cfg.quantidade, obs: "", consulta: combo.consulta, auto: true,
+    });
+  } catch (e) {
+    // Falhou (Google fora do ar, cota): a combinação volta para a frente da fila.
+    await sb.from("buscas_auto").update({ ultima: combo.ultima }).eq("id", combo.id);
+    throw e;
+  }
+  await sb.from("buscas_auto").update({ encontradas: r.encontradas }).eq("id", combo.id);
+  return { ...r, consulta: combo.consulta, cidade: combo.cidade };
+}
+
 // ------------------------------------------------------------ busca
-async function novaBusca(sb: SupabaseClient, req: Request, auth: string, body: Record<string, unknown>) {
+async function novaBusca(sb: SupabaseClient, req: Request, auth: string, robo: string, body: Record<string, unknown>) {
   const area = String(body.area || "");
   const cidade = String(body.cidade || "").trim().slice(0, 80);
   const quantidade = Math.max(1, Math.min(30, parseInt(String(body.quantidade), 10) || 15));
   const obs = String(body.obs || "").trim().slice(0, 300);
   if (!BUSCA_GOOGLE[area]) throw new Error("Área desconhecida.");
   if (!cidade) throw new Error("Escreva a cidade ou região.");
+  // Só a busca automática escolhe a consulta; pelo painel vale a consulta padrão da área.
+  const auto = !!robo && body.auto === true;
+  const consulta = auto && body.consulta ? String(body.consulta).slice(0, 120) : BUSCA_GOOGLE[area];
   const googleKey = Deno.env.get("GOOGLE_MAPS_KEY");
   if (!googleKey) throw new Error("Falta a chave do Google (GOOGLE_MAPS_KEY) nos segredos do Supabase.");
 
   const { data: busca, error: eb } = await sb.from("buscas")
-    .insert({ area, cidade, quantidade, obs, situacao: "buscando" }).select().single();
+    .insert({ area, cidade, quantidade, obs, situacao: "buscando", consulta, auto }).select().single();
   if (eb) throw eb;
 
   try {
@@ -95,7 +154,8 @@ async function novaBusca(sb: SupabaseClient, req: Request, auth: string, body: R
     const nomes = new Set(existentes.map((x) => nomeChave(x.empresa)).filter((n) => n.length >= 4));
     const places = new Set(existentes.map((x) => (x as { place_id?: string }).place_id).filter(Boolean));
 
-    const lugares = await buscarGoogle(googleKey, `${BUSCA_GOOGLE[area]} em ${cidade}`, Math.ceil(quantidade * 1.6));
+    const regiao = /bahia|\bba\b/i.test(cidade) ? cidade : `${cidade}, Bahia`;
+    const lugares = await buscarGoogle(googleKey, `${consulta} em ${regiao}`, Math.ceil(quantidade * 1.6));
     let repetidas = 0;
     const candidatos = lugares.filter((p) => {
       const site = siteDeTerceiro(p.websiteUri || "") ? "" : p.websiteUri || "";
@@ -143,7 +203,7 @@ async function novaBusca(sb: SupabaseClient, req: Request, auth: string, body: R
       const lotes: string[][] = [];
       for (let i = 0; i < ids.length; i += LOTE) lotes.push(ids.slice(i, i + LOTE));
       EdgeRuntime.waitUntil(Promise.all(lotes.map((lote) =>
-        fetch(url, { method: "POST", headers: { Authorization: auth, "Content-Type": "application/json", apikey: Deno.env.get("SUPABASE_ANON_KEY")! }, body: JSON.stringify({ analisar: lote }) })
+        fetch(url, { method: "POST", headers: { Authorization: auth, "Content-Type": "application/json", apikey: Deno.env.get("SUPABASE_ANON_KEY")!, ...(robo ? { "x-robo": robo } : {}) }, body: JSON.stringify({ analisar: lote }) })
           .then((r) => r.ok || console.error("lote", r.status))
           .catch((e) => console.error("lote", e)))));
     }
@@ -222,7 +282,7 @@ async function emParalelo<T, R>(itens: T[], n: number, fn: (x: T) => Promise<R>)
 }
 
 // ------------------------------------------------------------ análise do Claude
-const SISTEMA = `Você ajuda o Cainan, da Daime Filmes (filmes, fotos e drone para turismo, hotelaria e imóveis de alto padrão no sul da Bahia), a qualificar empresas para prospectar.
+const SISTEMA = `Você ajuda o Cainan, da Daime Filmes (produtora audiovisual: filmes, vídeos para redes, fotos e drone para marcas, comércio, saúde, turismo e imóveis no sul da Bahia), a qualificar empresas para prospectar.
 
 Você recebe empresas já encontradas no Google, com o que foi lido do site de cada uma. Para cada empresa:
 

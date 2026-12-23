@@ -24,7 +24,7 @@
 :root{
   --bg:#F7F6F4; --bg2:#FDFCFB; --surface:#FFFFFF; --ink:#1C1917; --muted:#6B6460; --line:#ECE8E4;
   --accent:#1C1917; --accent-ink:#FFFFFF; --soft:#F1EDE9; --hot:#D93D42; --hot-soft:#FDECEC; --ok:#12813C;
-  --a-villas:#2F6FE0; --a-pousadas:#0F8A5F; --a-imoveis:#5E4A44; --a-eventos:#D9480F; --a-gastro:#B7791F; --a-obras:#6B6460; --a-passeios:#7C5CFA;
+  --a-villas:#2F6FE0; --a-pousadas:#0F8A5F; --a-imoveis:#5E4A44; --a-eventos:#D9480F; --a-gastro:#B7791F; --a-obras:#6B6460; --a-passeios:#7C5CFA; --a-marcas:#C2185B; --a-saude:#0E7C86;
   --shadow:0 1px 2px rgba(28,25,23,.04),0 10px 28px -16px rgba(28,25,23,.16);
   --display:"Open Runde","Inter",system-ui,-apple-system,sans-serif; --body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
   --ease:cubic-bezier(.16,1,.3,1);
@@ -33,12 +33,12 @@
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
   --bg:#141210; --bg2:#1A1715; --surface:#211E1B; --ink:#F5F3F1; --muted:#A8A19B; --line:#2E2A26;
   --accent:#F5F3F1; --accent-ink:#141210; --soft:#2A2623; --hot:#FF7A7E; --hot-soft:#3A1C1E; --ok:#6FD497;
-  --a-villas:#8DB4F5; --a-pousadas:#6FD0A8; --a-imoveis:#C9B3A9; --a-eventos:#F59E6B; --a-gastro:#E6C07A; --a-obras:#B8B1AB; --a-passeios:#B4A2FB;
+  --a-villas:#8DB4F5; --a-pousadas:#6FD0A8; --a-imoveis:#C9B3A9; --a-eventos:#F59E6B; --a-gastro:#E6C07A; --a-obras:#B8B1AB; --a-passeios:#B4A2FB; --a-marcas:#F48FB1; --a-saude:#6FCFD6;
   --shadow:0 1px 2px rgba(0,0,0,.3),0 14px 34px -16px rgba(0,0,0,.6); color-scheme:dark } }
 :root[data-theme="dark"]{
   --bg:#141210; --bg2:#1A1715; --surface:#211E1B; --ink:#F5F3F1; --muted:#A8A19B; --line:#2E2A26;
   --accent:#F5F3F1; --accent-ink:#141210; --soft:#2A2623; --hot:#FF7A7E; --hot-soft:#3A1C1E; --ok:#6FD497;
-  --a-villas:#8DB4F5; --a-pousadas:#6FD0A8; --a-imoveis:#C9B3A9; --a-eventos:#F59E6B; --a-gastro:#E6C07A; --a-obras:#B8B1AB; --a-passeios:#B4A2FB;
+  --a-villas:#8DB4F5; --a-pousadas:#6FD0A8; --a-imoveis:#C9B3A9; --a-eventos:#F59E6B; --a-gastro:#E6C07A; --a-obras:#B8B1AB; --a-passeios:#B4A2FB; --a-marcas:#F48FB1; --a-saude:#6FCFD6;
   --shadow:0 1px 2px rgba(0,0,0,.3),0 14px 34px -16px rgba(0,0,0,.6); color-scheme:dark }
 
 *{box-sizing:border-box}
@@ -720,7 +720,33 @@ var MODELOS = {
     pergunta: 'Hoje, como quem ainda está planejando a viagem conhece os passeios de vocês?',
     dica: 'um vídeo curto mostrando o passeio do começo ao fim costuma responder às dúvidas que fazem a pessoa adiar a reserva.',
     vitrine: 'Os filmes mais recentes estão nesta página:',
-    curto: 'meus trabalhos mais recentes', parecido: 'um filme como referência' }
+    curto: 'meus trabalhos mais recentes', parecido: 'um filme como referência' },
+  marcas: { nome: 'Comércio e marcas locais', link: 'trabalhos',
+    assuntos: ['vídeo para as redes', '{{Empresa}} em vídeo'],
+    faz: 'marcas e negócios aqui da região', deles: 'a marca de vocês',
+    porque: ['Escrevo para vocês porque hoje o cliente conhece o negócio pelo Instagram antes de entrar pela porta.',
+             'Escrevo porque vídeo é o que mais aparece nas redes, e quem se mostra bem em vídeo é lembrado primeiro.'],
+    ganho: ['Um filme da marca e vídeos curtos mostram o lugar, a equipe e o atendimento, e rendem conteúdo para o mês inteiro.',
+            'Com vídeos verticais bem feitos, o perfil de vocês passa a mostrar o negócio do jeito que ele é ao vivo.'],
+    imagem: 'A porta abrindo de manhã, a equipe arrumando tudo, o primeiro cliente do dia sendo atendido.',
+    mercado: 'Aqui na região, quase todo cliente novo passa pelo Instagram antes de comprar, e o que ele vê ali decide se vem ou não.',
+    pergunta: 'Hoje, como quem ainda não conhece vocês descobre o negócio?',
+    dica: 'um vídeo curto mostrando a equipe e os bastidores costuma gerar mais confiança do que foto de produto.',
+    vitrine: 'Os filmes mais recentes, de marcas e negócios aqui da região, estão nesta página:',
+    curto: 'meus trabalhos mais recentes', parecido: 'um vídeo de marca como referência' },
+  saude: { nome: 'Saúde e bem-estar', link: 'trabalhos',
+    assuntos: ['vídeo da clínica', '{{Empresa}} em vídeo'],
+    faz: 'clínicas e negócios de saúde aqui da região', deles: 'a clínica de vocês',
+    porque: ['Escrevo para vocês porque, antes de marcar, a pessoa quer conhecer o lugar e quem vai atender, e o vídeo mostra isso.',
+             'Escrevo porque confiança é o que mais pesa na escolha de uma clínica, e ela começa no que a pessoa vê no Instagram.'],
+    ganho: ['Um filme do espaço e da equipe deixa quem chega pela primeira vez mais seguro para marcar.',
+            'Vídeos curtos explicando o atendimento respondem dúvidas antes da consulta e mostram o cuidado de vocês.'],
+    imagem: 'A recepção com luz natural, a equipe recebendo alguém com calma, o espaço limpo e organizado.',
+    mercado: 'Quem procura clínica aqui na região compara várias pelo Instagram e pelo Google antes de ligar, e escolhe a que transmite mais confiança.',
+    pergunta: 'Hoje, como quem nunca veio conhece a clínica antes de marcar?',
+    dica: 'um vídeo curto apresentando a equipe pelo nome costuma deixar a primeira consulta muito mais tranquila.',
+    vitrine: 'Os filmes mais recentes estão nesta página, entre eles o de um estúdio de pilates:',
+    curto: 'meus trabalhos mais recentes', parecido: 'um vídeo institucional como referência' }
 };
 
 function tipoDoSegmento_(segmento) {
@@ -732,6 +758,8 @@ function tipoDoSegmento_(segmento) {
   if (s.indexOf('restaurante') >= 0 || s.indexOf('beach') >= 0) return 'gastro';
   if (s.indexOf('arquitet') >= 0 || s.indexOf('constru') >= 0) return 'obras';
   if (s.indexOf('passeio') >= 0 || s.indexOf('experi') >= 0) return 'passeios';
+  if (/clínic|clinic|saúde|odonto|estétic|fisio|pilates|veterin/.test(s)) return 'saude';
+  if (/comércio|marca|loja|academia|escola|faculdade|concession|solar|salão|supermerc/.test(s)) return 'marcas';
   return null;
 }
 
@@ -921,10 +949,12 @@ const AREAS = {
   eventos:  { why:'Trancoso é destino de casamentos, e assessorias e espaços indicam fornecedores.' },
   gastro:   { why:'Casas com movimento todo dia, que vivem de Instagram.' },
   obras:    { why:'Construtoras e arquitetos precisam mostrar a obra entregue. Você já tem um filme nessa área.' },
-  passeios: { why:'Experiência se vende mostrando a experiência; lancha e drone combinam.' }
+  passeios: { why:'Experiência se vende mostrando a experiência; lancha e drone combinam.' },
+  marcas:   { why:'Lojas, academias, escolas e serviços vivem do Instagram e quase nunca têm vídeo bem feito.' },
+  saude:    { why:'Clínica se escolhe por confiança; vídeo do espaço e da equipe ajuda a marcar a primeira consulta.' }
 };
 Object.keys(AREAS).forEach(k => AREAS[k].nome = MODELOS[k].nome);
-const SEGS = { villas:'Administradora de villas', pousadas:'Pousada / hotel boutique', imoveis:'Imobiliária', eventos:'Casamentos e eventos', gastro:'Restaurante / beach club', obras:'Arquitetura / construção', passeios:'Passeios e experiências' };
+const SEGS = { villas:'Administradora de villas', pousadas:'Pousada / hotel boutique', imoveis:'Imobiliária', eventos:'Casamentos e eventos', gastro:'Restaurante / beach club', obras:'Arquitetura / construção', passeios:'Passeios e experiências', marcas:'Comércio e marcas locais', saude:'Clínica / saúde' };
 const STATUS = ['Novo','Contatado','Lembrete 1','Lembrete 2','Respondeu','Reunião','Fechou','Sem interesse'];
 const ETAPAS = ['Primeiro contato','Lembrete 1','Lembrete 2'];
 const CANAIS = { email:'E-mail', wa:'WhatsApp', ig:'Instagram' };

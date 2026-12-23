@@ -9,7 +9,7 @@
 ## Users & Jobs
 - **Primary Users/Clients:** Empresas e marcas locais (sul da Bahia / Trancoso e região) que precisam de presença audiovisual; cada vez mais imobiliárias, corretores, incorporadoras e casas de alto padrão para venda ou locação por temporada.
 - **Job-to-be-done:** Fazer o negócio (ou o imóvel) parecer tão desejável quanto ele é, elevar a percepção de valor no digital e transformar atenção em contato qualificado.
-- **Not the audience:** Clínicas/saúde deixaram de ser o foco (cases existentes, como o estúdio de pilates, seguem no portfólio como trabalho real).
+- **Abrangência (dez/2026):** toda empresa com potencial de precisar de vídeo em Porto Seguro, Eunápolis, Arraial d'Ajuda, Trancoso, Caraíva, Coroa Vermelha e Santa Cruz Cabrália: turismo e hospedagem, imóveis, eventos, gastronomia, arquitetura, passeios, comércio e marcas locais, e saúde (clínicas voltaram a ser público). A busca diária do painel percorre essas áreas e cidades.
 
 ## Scope & Surfaces
 - **Landing Page Principal (`index.html`):** Posicionamento, método, carrossel de portfólio, diferenciais, processo/serviços, planos e contato.
